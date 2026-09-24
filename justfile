@@ -28,9 +28,20 @@ fmt-check:
 lint:
     cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-# Check the syntax of every shell script and Git hook
+# Check the syntax of every shell script and Git hook, and that every
+# script path the rules and directory guides name actually exists
 scripts-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
     for script in scripts/*.sh .githooks/*; do bash -n "$script"; done
+    missing=0
+    while IFS= read -r path; do
+        if [ ! -e "$path" ]; then
+            echo "error: $path is named in the rules but does not exist" >&2
+            missing=1
+        fi
+    done < <(grep -rhoE '(scripts|\.agents)/[A-Za-z0-9_./-]+\.(sh|md)' AGENTS.md docs/*/AGENTS.md | sort -u)
+    [ "$missing" -eq 0 ]
 
 # Check Markdown links: relative targets, headings, paths on main, and
 # absolute links in the crate README (scripts/check-links.sh)

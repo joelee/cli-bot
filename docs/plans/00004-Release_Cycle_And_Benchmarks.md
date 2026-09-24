@@ -38,9 +38,9 @@ builder_agent: "Claude Code"
 builder_model: "anthropic/claude-opus-5"
 execution_branch: "feature/00004-release-cycle-and-benchmarks"
 execution_started_at: "2026-09-21T23:01:21Z"
-execution_updated_at: "2026-09-24T23:25:38Z"
+execution_updated_at: "2026-09-24T23:29:49Z"
 execution_completed_at: null
-current_step: "PLAN-00004-STEP-05"
+current_step: "PLAN-00004-STEP-06"
 ---
 
 # Delivery Plan 00004: Release Cycle And Benchmarks
@@ -823,7 +823,7 @@ tag `v0.5.0` by hand and dispatch the workflow to recover.
 | PLAN-00004-STEP-03 | completed | 2026-09-21T23:06:38Z | 2026-09-21T23:06:38Z | Verification results row 4 | Ranking key added; the correctness caveat is in the report |
 | PLAN-00004-STEP-04 | completed | 2026-09-21T23:09:05Z | 2026-09-21T23:09:05Z | Verification results rows 5-7 | The live run is this plan's own merge; see section 16 |
 | PLAN-00004-STEP-05 | completed | 2026-09-24T23:25:38Z | 2026-09-24T23:25:38Z | Verification results rows 8-10 | No code change needed for the date heading; see Deviations |
-| PLAN-00004-STEP-06 | not-started | — | — | — | — |
+| PLAN-00004-STEP-06 | completed | 2026-09-24T23:29:49Z | 2026-09-24T23:29:49Z | Verification results rows 11-13 | MED-07, LOW-03, LOW-04, LOW-07 and INFO-01 all closed |
 | PLAN-00004-STEP-07 | not-started | — | — | — | — |
 | PLAN-00004-STEP-08 | not-started | — | — | — | — |
 
@@ -838,6 +838,7 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-21T23:06:38Z | STEP-03 | Added `Timings` with `tokens_per_second`, `prompt_tokens_per_second`, `load_ms` and `server_total_ms`, flattened into both response types; `plan_commands` and `answer_unresolved` return them. `--benchmark` prints each figure only when the server sent it; the models benchmark gained a tokens-per-second column in its model summary, ranking and detailed results, ranks on it, and states that it does not measure correctness. GPU memory now reports dedicated VRAM and, on an APU, the shared total (REQ-13) | src/llm.rs, src/lib.rs, tests/mock_ollama.rs | STEP-04: release on merge |
 | 2026-09-21T23:09:05Z | STEP-04 | `release.yml` now triggers on a push to `main` and on `workflow_dispatch`, never on a tag. A new `gate` job runs `scripts/release-gate.sh`, creates and pushes the tag itself, and every later job is conditional on its output and takes the tag from it. Permissions are `contents: read` at the top with `contents: write` only on the two jobs that write; the `crates` job that holds the token no longer restores a cache; and the false comment about the environment restricting tags is replaced by what is actually true | .github/workflows/release.yml, scripts/release-gate.sh | STEP-05: records in the feature branch, and the tap command |
 | 2026-09-24T23:25:38Z | STEP-05 | Rewrote `AGENTS.md` § Release workflow for the merge-triggered cycle and § New feature workflow for records in the feature branch, a standing pull-request title and description, and the dead-code constraint on step splitting. Added `--open-pr` to `scripts/update-homebrew-formula.sh` | AGENTS.md, scripts/update-homebrew-formula.sh | STEP-06: the remaining review findings |
+| 2026-09-24T23:29:49Z | STEP-06 | Tracked `.agents/skills/allocating-report-numbers/` again, byte-identical to `../opencode-template`, and removed `.agents` from `.git/info/exclude`; added the script-path guard to `just scripts-check`. Shipped `cli-bot.default.toml` as the first-run template, with no editor and one benchmark model; an editor value is matched by its first word; a missing editor is a warning. An untagged model name matches `<name>:latest`. `unique_temp_dir` returns a self-removing guard and the written config owns its folder. `Cargo.toml` gained an `include` list | .agents/, cli-bot.default.toml, src/config.rs, src/lib.rs, src/llm.rs, Cargo.toml, justfile, tests/mock_ollama.rs | STEP-07: documents and the benchmark reports |
 
 ### Deviations and blockers
 
@@ -849,6 +850,9 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-21T23:09:05Z | STEP-04 | Testing the gate found two real faults in the first draft: it asked git about tags relative to the manifest rather than the repository, so a manifest outside a work tree was read as "no tag exists", and it therefore reported a release for a version that was already tagged. Both are fixed and covered by case A | None; caught before the commit | None |
 | 2026-09-24T23:25:38Z | STEP-05 | REQ-06 asks that `check-release-tag.sh` accept a date as well as a timestamp. It already did: its heading test is `^## vX\.Y\.Z - `, which matches anything after the dash. Verified in all three cases rather than changed, so no edit was made to a working script | None; the requirement is met as written | None |
 | 2026-09-24T23:25:38Z | STEP-05 | The first `--open-pr` draft passed `gh --repo` a value parsed out of the remote URL, which produced `tap/remote.git` for a path remote. `gh pr create` now runs from inside the tap and reads the repository from its own remote, so there is no URL parsing at all | None; caught by the test before the commit | None |
+| 2026-09-24T23:29:49Z | STEP-06 | The temporary-folder guard first deleted each configuration folder the moment `ConfigOptions::write` returned, because the guard was dropped there rather than held. `write` now returns a value that owns the folder, so it lives exactly as long as the test. Two benchmark reports were also written beside their guarded folder rather than inside it, and leaked; they are now written inside it | None; both found by the tests before the commit | None |
+| 2026-09-24T23:29:49Z | STEP-06 | 11,851 temporary folders, 46 MB, had accumulated from runs before this fix. Removed | None | None |
+| 2026-09-24T23:30:31Z | STEP-06 | The step commit was first made with `git add -A`, which swept in two machine-local symlinks under `.agents/skills/` pointing at absolute paths in `../opencode-template`; they would be broken for anyone else. Untracked them, added a `.gitignore` rule that keeps them out while leaving the tracked skill tracked, and amended the unpushed commit | None in the committed tree; caught before pushing | None |
 
 ### Verification results
 
@@ -864,12 +868,15 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-24T23:25:38Z | STEP-05 | `check-release-tag.sh` against three changelog headings | pass | A date passes, a UTC timestamp passes, and the pre-v0.4.1 `## [9.9.9] - <date>` bracket form is rejected |
 | 2026-09-24T23:25:38Z | STEP-05 | `update-homebrew-formula.sh --open-pr` against a throwaway tap with a stubbed `gh` | pass | Branched from `origin/main`, changed only `Formula/cli-bot.rb`, committed `cli-bot 9.9.9`, pushed, and called `gh pr create --base main --head cli-bot-9.9.9`; without the flag it only edits the file, as before |
 | 2026-09-24T23:25:38Z | STEP-05 | `just check` | pass | Exit 0; coverage unchanged at 92.06% |
+| 2026-09-24T23:29:49Z | STEP-06 | Test first: each finding's failing check | recorded | The skill path missing from the repository; `--check` failing without Neovim; `is_known_editor("code --wait")` false; `gemma4` reported missing; 11,851 temporary folders left behind; `cargo package --list` showing 63 files |
+| 2026-09-24T23:29:49Z | STEP-06 | `just check`; `cargo package --list`; temporary folders before and after a full run | pass | Exit 0; 178 tests; coverage 92.14%; the crate is 21 files with none under `docs/`, `.github/`, `scripts/`, `.agents/` or `tests/`, down from 63; a full `just check` leaves no `cli-bot-*` entry |
+| 2026-09-24T23:29:49Z | STEP-06 | The script-path guard, with a deliberately broken path in `AGENTS.md` | pass | Reported `scripts/definitely-not-here.sh is named in the rules but does not exist` and failed the recipe; passes once restored |
 
 ### Completion summary
 
 - **Implementation status:** `in-progress`
-- **Completed requirements:** PLAN-00004-REQ-01 to REQ-07, REQ-13
-- **Incomplete requirements:** REQ-08 to REQ-12, REQ-14, REQ-15
+- **Completed requirements:** PLAN-00004-REQ-01 to REQ-13
+- **Incomplete requirements:** REQ-14, REQ-15
 - **Outstanding blockers:** None
 - **Review request:** Not ready
 <!-- BUILDER_WORK_LOG_END -->

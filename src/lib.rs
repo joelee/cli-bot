@@ -966,27 +966,25 @@ fn run_check(
                 println!("{} {} ({editor})", output.key("editor:"), output.ok("ok"));
             }
         }
+        // Nothing but an edit request needs an editor, so a missing one is
+        // worth saying and not worth failing over.
         Some(editor) => {
-            let message = format!("`{editor}` is not available on PATH");
             if show_output {
                 println!(
-                    "{} {} ({message})",
+                    "{} {} (`{editor}` is not available on PATH)",
                     output.key("editor:"),
-                    output.error("error")
+                    output.warn("warn")
                 );
             }
-            failures.push(message);
         }
         None => {
-            let message = "no preferred editor configured and $EDITOR is not set".to_string();
             if show_output {
                 println!(
-                    "{} {} ({message})",
+                    "{} {} (no preferred editor configured and $EDITOR is not set)",
                     output.key("editor:"),
-                    output.error("error")
+                    output.warn("warn")
                 );
             }
-            failures.push(message);
         }
     }
 

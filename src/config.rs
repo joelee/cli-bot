@@ -8,7 +8,10 @@ use std::{
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
-const DEFAULT_CONFIG_TEMPLATE: &str = include_str!("../cli-bot.toml");
+/// What a first run writes to `~/.config`. Deliberately not the
+/// repository's own `cli-bot.toml`, which carries the maintainer's editor
+/// and the whole list of models they benchmark.
+const DEFAULT_CONFIG_TEMPLATE: &str = include_str!("../cli-bot.default.toml");
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct AppConfig {
@@ -329,7 +332,9 @@ pub fn is_known_editor(editor: &str) -> bool {
 }
 
 fn is_known_editor_in_path(editor: &str, path_env: Option<&OsStr>) -> bool {
-    let editor = editor.trim();
+    // A value may carry arguments, as `code --wait` does; only the program
+    // has to exist.
+    let editor = editor.split_whitespace().next().unwrap_or("").trim();
 
     if editor.is_empty() {
         return false;

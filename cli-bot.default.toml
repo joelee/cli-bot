@@ -1,0 +1,108 @@
+# The configuration cli-bot writes on first run. It is deliberately plain:
+# no editor of its own, so $EDITOR applies, and one model to benchmark
+# rather than every model the maintainer happens to have. See
+# docs/configuration.md for every key.
+
+[ollama]
+base_url = "http://127.0.0.1:11434"
+model = "ornith-1.5:9b"
+temperature = 0.0
+use_chat_api = true
+
+# How long one planner call may take, in seconds; 0 removes the limit.
+request_timeout_seconds = 300
+# How long opening the connection may take, in seconds; 0 removes the limit.
+connect_timeout_seconds = 10
+
+system_prompt = """
+You translate natural-language requests into safe shell commands.
+Return valid JSON only.
+Do not wrap the JSON in Markdown fences.
+Prefer concise, POSIX-friendly shell commands.
+"""
+
+[environment]
+os = "auto"
+distro = "auto"
+preferred_package_manager = "auto"
+
+[safety]
+require_confirmation = true
+assume_yes = false
+
+# Commands that run without asking; everything else is confirmed first.
+read_only_commands = [
+  "ls", "dir", "vdir", "cat", "bat", "head", "tail", "less", "more",
+  "wc", "stat", "file", "du", "df", "tree", "find", "fd", "grep", "rg",
+  "pwd", "whoami", "id", "groups", "hostname", "uname", "uptime", "date",
+  "cal", "printenv", "which", "type", "man", "tldr", "ps", "free",
+  "lscpu", "lsblk", "lsusb", "lspci", "ping", "dig", "host", "nslookup",
+  "traceroute", "echo", "printf", "basename", "dirname", "realpath",
+  "readlink", "sort", "uniq", "cut", "nl", "diff", "cmp", "md5sum",
+  "sha256sum",
+  "git status", "git log", "git diff", "git show", "git branch",
+  "git remote", "git blame", "git describe",
+  "docker ps", "docker images", "systemctl status", "cargo tree",
+  "npm list"
+]
+
+destructive_commands = []
+
+destructive_substrings = [
+  "rm -rf",
+  "mkfs",
+  "dd if=",
+  "fdisk",
+  "parted",
+  "shutdown",
+  "reboot",
+  "poweroff",
+  "kill -9",
+  "killall",
+  "pkill",
+  "chmod -r",
+  "chmod -R",
+  "chown -R",
+  "truncate",
+  "docker system prune",
+  "git reset --hard",
+  "> /",
+  ">> /"
+]
+
+[ui]
+selection_prompt = "Multiple commands match your request. Select one to execute"
+approval_prompt = "This command may be destructive. Approve execution?"
+confirmation_prompt = "Run this command?"
+show_command_before_execution = true
+auto_select_recommended = false
+
+[execution]
+shell = "/bin/sh"
+shell_arg = "-c"
+
+[session_memory]
+enabled = true
+default_name = "default"
+scope = "working_directory"
+storage_dir = "auto"
+max_turns = 6
+include_working_directory = true
+save_text_responses = true
+save_selected_commands = true
+capture_command_output = false
+include_command_output_in_prompt = false
+max_output_bytes = 8192
+retention_days = 14
+
+[models_benchmark]
+models = ["ornith-1.5:9b"]
+queries = [
+  "Ping google five times",
+  "Print the last git log message",
+  "What is my external IP address?",
+  "Is neovim installed?",
+  "230*(123-22)",
+  "List all markdown files recursively in my home directory",
+  "What is the purpose of life?"
+]

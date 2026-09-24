@@ -289,7 +289,7 @@ impl OllamaClient {
             model_available: response
                 .models
                 .iter()
-                .any(|model| model.name == self.config.model),
+                .any(|model| model_name_matches(&self.config.model, &model.name)),
             version,
         })
     }
@@ -631,6 +631,13 @@ fn build_text_response_prompt(
         session_context = session_context,
         request = request,
     )
+}
+
+/// Whether a configured model name names a model the server lists. Ollama
+/// treats an untagged name as `:latest`, so `gemma4` must match
+/// `gemma4:latest` here too.
+fn model_name_matches(configured: &str, listed: &str) -> bool {
+    configured == listed || (!configured.contains(':') && listed == format!("{configured}:latest"))
 }
 
 /// Seconds as a duration, with `0` meaning no limit.
