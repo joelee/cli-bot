@@ -207,6 +207,13 @@ This prints:
 - `execution_ms`: time spent running the selected shell command, or `skipped` in `--dry-run`
 - `total_ms`: end-to-end elapsed time for the CLI invocation
 
+`--benchmark` also reports what Ollama measured, when it reports it:
+`tokens_per_second` and `generated_tokens` for the answer,
+`prompt_tokens_per_second` and `prompt_tokens` for reading the request,
+`model_load_ms` for loading the model, and `server_total_ms` for the
+server's own view of the call. A server that does not send a figure has it
+left out rather than shown as zero.
+
 ## Models Benchmark
 
 ```bash

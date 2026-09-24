@@ -43,62 +43,33 @@ is large, so each needs its own plan.
 - **Rustdoc for the public API.** `Cli`, `run`, `OutputStyler`, and
   `ColorMode` are public; most items have no rustdoc.
 
-### Open findings of Review 00001 (2026-09-20)
+### Review 00001 is closed
 
-From [Review 00001](reviews/00001-Main_Current_Code_State.md). Fixed and no
-longer listed: `MAJ-01` and `MED-06` in v0.4.0 (PLAN-00002), and `MED-01` to
-`MED-05`, `LOW-01`, and `LOW-02` in v0.4.1 (PLAN-00003).
+[Review 00001](reviews/00001-Main_Current_Code_State.md) has no open
+findings. `MAJ-01` and `MED-06` were fixed in v0.4.0 (PLAN-00002);
+`MED-01` to `MED-05`, `LOW-01` and `LOW-02` in v0.4.1 (PLAN-00003); and
+`MED-07`, `LOW-03` to `LOW-07`, `INFO-01` and `INFO-02` in v0.5.0
+(PLAN-00004). `MED-08`, Windows support, is a candidate feature above
+rather than a fix.
 
-- **`REV-00001-MED-07` The rules point at a number-allocation script that
-  is not in the repository.** Five tracked documents tell the writer to run
-  `.agents/skills/allocating-report-numbers/allocate-report.sh`, which
-  commit `7c41d82` removed; `.agents` and `.opencode` are now ignored
-  through `.git/info/exclude` and hold symlinks into
-  `../opencode-template`. Track the script again, or have `just setup`
-  create the links and say so in the documents.
-- **`REV-00001-LOW-03` The default config template carries the
-  maintainer's own settings.** The file written on first run sets
-  `preferred_editor = "nvim"`, which overrides `$EDITOR` and fails
-  `--check` without Neovim, and lists eight benchmark models up to 120B.
-  Ship a separate template, and match only the first word of an editor
-  value such as `code --wait`.
-- **`REV-00001-LOW-04` `--check` needs the exact model tag.** A config of
-  `model = "gemma4"` works for requests but is reported missing. Compare
-  against `<name>:latest` when the name has no tag.
-- **`REV-00001-LOW-05` The release workflow gives every job write access
-  and uses movable action references.** Set `contents: read` at the top and
-  `contents: write` on the `release` job only, pin third-party actions in
-  `release.yml` to commit hashes, and drop the cache from the `crates` job
-  that holds the crates.io token.
-- **`REV-00001-LOW-06` Documents that no longer match the code state.**
-  `docs/usage.md` and `docs/session-memory.md` credit session memory to
-  `0.3.1`, a version never published; there are now three benchmark
-  reports, not two.
-- **`REV-00001-LOW-07` Integration tests leave their temporary folders
-  behind.** Each `just check` leaves about 60 folders under the system
-  temporary directory. Return a guard that removes the folder on `Drop`,
-  or take `tempfile` as a dev-dependency.
-- **`REV-00001-INFO-01` The published crate carries repository records.**
-  `cargo package --list` shows 53 files, 26 of them documents, workflows,
-  and scripts. An `include` list in `Cargo.toml` would keep future records
-  out of the crate.
-- **`REV-00001-INFO-02` The benchmark host section misreports
-  unified-memory GPUs.** `detect_linux_gpu_vram` reads
-  `mem_info_vram_total`, which on an APU is the small fixed carve-out, so
-  the v0.3.2 report shows `GPU VRAM: 0.5 GiB` on a 125 GiB machine. Read
-  `mem_info_gtt_total` as well, or label the value "dedicated VRAM".
-
-Open questions the review could not answer without more evidence are in its
-`Open questions` section: whether a thinking model breaks
-`extract_json_document` through `/api/generate`, whether the `release`
-environment is restricted to `v*` tags, and the mixed action versions
-across the four workflows.
+Its `Open questions` remain worth answering: whether a thinking model breaks
+`extract_json_document` through `/api/generate`, and the mixed action
+versions across the four workflows.
 
 A benchmark that measures whether a command is **correct**, not only how
 fast it came back. Every report so far ranks on speed and on whether an
 answer parsed, which is why none of them is on its own a reason to change
 the default model. This needs its own idea and plan: a set of requests with
 known-good answers, and a way to score a command against them.
+
+### Settings only the repository owner can make
+
+- **Protect `main`.** Require a pull request and passing checks. Since
+  v0.5.0 a merge to `main` with final release records publishes to
+  crates.io, so a direct push would publish with no pull request at all.
+- **The `release` environment** has a required reviewer, which is what gates
+  the publish, and no deployment branch policy. That is deliberate: the
+  gate job decides what is released, not the environment.
 
 ### Tooling
 

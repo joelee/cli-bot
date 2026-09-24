@@ -17,6 +17,10 @@ For local development from the project root, pass `--config ./cli-bot.toml` expl
 
 ## Sections
 
+The file cli-bot writes on first run is `cli-bot.default.toml`, not the
+repository's own `cli-bot.toml`: it sets no `preferred_editor`, so `$EDITOR`
+applies, and lists only the default model under `models_benchmark`.
+
 ### `[ollama]`
 
 - `base_url`: Ollama server URL

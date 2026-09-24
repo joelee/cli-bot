@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## v0.5.0 - 2026-09-25
+
 ### Added
 
 - Tokens per second, generated and prompt token counts, and model load time in `--benchmark` and in the models benchmark report, taken from Ollama's own timings (PLAN-00004)

@@ -45,6 +45,9 @@ the version, change it in the workflows under `.github/workflows/` too.
 | `just install-hooks` | Points Git at `.githooks`, so each commit runs `just check`. |
 | `just run <args>` | Runs the CLI, for example `just run --check`. |
 
+`just scripts-check` also fails when a script path named in `AGENTS.md` or a
+directory guide does not exist, so the rules cannot drift from the files.
+
 `just check` takes about 30 seconds once the build is warm, because
 `coverage` runs the tests a second time with instrumentation. Do not skip
 the hook with `--no-verify`.
