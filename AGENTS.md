@@ -86,27 +86,34 @@ Update when behavior, commands, config, architecture, or user workflow changes:
 2. Create branch from `main`: `git switch -c feature/<NNNNN>-<feature_name>`, where `NNNNN` is the plan number.
 3. Add a `CHANGELOG.md` entry under `Unreleased`.
 4. Create the plan in `docs/plans/` as `docs/plans/AGENTS.md` directs: a numbered file allocated with `.agents/skills/allocating-report-numbers/allocate-report.sh`. Plans are never renamed or moved; their status lives in the front matter.
-5. Plan must include scope, TDD unit tests, integration tests, config/secrets impact, observability, docs, coverage target, risks, and the `docs/release/vX.Y.Z.md` draft when the work releases a version.
+5. Plan must include scope, TDD unit tests, integration tests, config/secrets impact, observability, docs, coverage target, risks, and the release records when the work releases a version.
 6. The user approves the plan. Work starts only after approval.
 7. Write failing unit tests first; mock external interfaces.
 8. Implement minimal code; add integration tests; update docs/config/backlog.
 9. Commit each plan step as `build: complete PLAN-<NNNNN>-STEP-<NN> - <title>` after its verification passes, and keep the plan's Builder Work Log current.
 10. Run `just ci` and ensure coverage >= 80%.
-11. Report changed files, tests run, coverage result, docs updated, and backlog updates.
+11. Report changed files, tests run, coverage result, docs updated, and backlog updates. Always supply a pull-request title and description, whether or not they were asked for.
+
+When splitting a plan into steps, remember that `just lint` denies dead code: a step that adds a type, a module, or a configuration field cannot be committed before the step that reads it. Plan them as one step.
 
 ## Release workflow
-1. Use SemVer `vMAJOR.MINOR.PATCH`. If no version is given, increment PATCH. The plan's documentation step bumps `Cargo.toml` and `Cargo.lock` and writes the `docs/release/vX.Y.Z.md` draft.
-2. Agent completes the plan: all checks pass, coverage >= 80%, branch CI passes. Agent hands off with the evidence.
-3. User reviews and approves the work.
-4. Agent finalises the release in one commit, `release: vX.Y.Z - <top feature>`:
-   - `CHANGELOG.md`: rename `Unreleased` to `vX.Y.Z - <UTC timestamp of this commit>` and add a fresh `Unreleased` above it.
-   - `docs/release/vX.Y.Z.md`: remove the draft line; name the date, plan, and PR, not a commit hash. Use absolute links pinned to the tag (`https://github.com/joelee/cli-bot/blob/vX.Y.Z/...`), because the GitHub release page cannot resolve relative ones.
-   - `README.md` and other docs: remove pre-release wording such as "being prepared".
-   - Run `scripts/check-release-tag.sh vX.Y.Z`, and suggest the PR title and description.
-5. User verifies, pushes the branch, and opens a PR to `main`; there is no `develop` branch. `main` accepts only PRs whose checks pass. Agent debugs PR CI failures on the branch. User gets the PR approved and merged.
-6. User pulls `main`, tags the merge commit, and pushes the tag. The Release workflow checks the tag and release records and builds binaries. After the user approves the pending `release` deployment, it publishes to crates.io and then creates the GitHub release from `docs/release/vX.Y.Z.md`. Do not create the release by hand. The agent never pushes, tags, or publishes. A published crate version can only be yanked, never replaced.
-7. User checks the release page and crates.io. Agent helps debug a failed release run.
-8. Once crates.io has the version, agent runs `scripts/update-homebrew-formula.sh vX.Y.Z` (tap at `../homebrew-oss`) and commits the formula change on a branch in the tap, never on its `main`. User pushes it and merges once the tap's macOS formula test passes.
+
+Merging the feature pull request is what releases the version. The release records travel in that same pull request, there is no second commit and no manual tag, and the workflow does the rest.
+
+1. Use SemVer `vMAJOR.MINOR.PATCH`. If no version is given, increment PATCH. A new user-visible capability takes the MINOR.
+2. The plan's documentation step writes all of the release records in the feature branch, final, not as a draft:
+   - `Cargo.toml` and `Cargo.lock` at the new version.
+   - `CHANGELOG.md`: rename `Unreleased` to `## vX.Y.Z - <date>` and add a fresh `Unreleased` above it.
+   - `docs/release/vX.Y.Z.md`: name the date, plan, and pull request, not a commit hash. Use absolute links pinned to the tag (`https://github.com/joelee/cli-bot/blob/vX.Y.Z/...`), because the GitHub release page cannot resolve relative ones. No `Draft` line.
+   - `README.md` and other docs: no pre-release wording such as "being prepared".
+   - `scripts/check-release-tag.sh vX.Y.Z` must pass before the step is complete.
+3. Agent completes the plan: all checks pass, coverage >= 80%, branch CI passes. Agent hands off with the evidence, a pull-request title, and a description.
+4. User reviews, pushes the branch, and opens a pull request to `main`. `main` accepts only pull requests whose checks pass. Agent debugs pull-request CI failures on the branch.
+5. User merges. The Release workflow then runs `scripts/release-gate.sh` on `main`: it releases only when the crate version has no tag yet and its records are final, so an ordinary merge does nothing and says why. When it does release, it creates the tag itself, builds the binaries, and waits for the user to approve the pending `release` deployment before publishing to crates.io and creating the GitHub release. Do not tag or create a release by hand. The agent never pushes, tags, or publishes. A published crate version can only be yanked, never replaced.
+6. User checks the release page and crates.io. Agent helps debug a failed release run; `workflow_dispatch` re-runs it without a new commit.
+7. Once crates.io has the version, agent runs `scripts/update-homebrew-formula.sh vX.Y.Z --open-pr` (tap at `../homebrew-oss`), which branches, commits, pushes and opens the pull request there, never on the tap's default branch. User merges it once the tap's macOS formula test passes.
+
+To release a version deliberately later rather than on merge, leave the records unfinished: the gate then does nothing, and finalising them in a later pull request releases it.
 
 ## Known deviations
 Rules above that the code does not meet yet. Do not make them worse; each is tracked in `docs/backlog.md` under `Agent suggested next steps`.

@@ -38,9 +38,9 @@ builder_agent: "Claude Code"
 builder_model: "anthropic/claude-opus-5"
 execution_branch: "feature/00004-release-cycle-and-benchmarks"
 execution_started_at: "2026-09-21T23:01:21Z"
-execution_updated_at: "2026-09-21T23:09:05Z"
+execution_updated_at: "2026-09-24T23:25:38Z"
 execution_completed_at: null
-current_step: "PLAN-00004-STEP-04"
+current_step: "PLAN-00004-STEP-05"
 ---
 
 # Delivery Plan 00004: Release Cycle And Benchmarks
@@ -822,7 +822,7 @@ tag `v0.5.0` by hand and dispatch the workflow to recover.
 | PLAN-00004-STEP-02 | completed | 2026-09-21T23:06:38Z | 2026-09-21T23:06:38Z | Verification results rows 3-4 | Committed together with STEP-03; see Deviations |
 | PLAN-00004-STEP-03 | completed | 2026-09-21T23:06:38Z | 2026-09-21T23:06:38Z | Verification results row 4 | Ranking key added; the correctness caveat is in the report |
 | PLAN-00004-STEP-04 | completed | 2026-09-21T23:09:05Z | 2026-09-21T23:09:05Z | Verification results rows 5-7 | The live run is this plan's own merge; see section 16 |
-| PLAN-00004-STEP-05 | not-started | — | — | — | — |
+| PLAN-00004-STEP-05 | completed | 2026-09-24T23:25:38Z | 2026-09-24T23:25:38Z | Verification results rows 8-10 | No code change needed for the date heading; see Deviations |
 | PLAN-00004-STEP-06 | not-started | — | — | — | — |
 | PLAN-00004-STEP-07 | not-started | — | — | — | — |
 | PLAN-00004-STEP-08 | not-started | — | — | — | — |
@@ -837,6 +837,7 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-21T23:01:21Z | STEP-01 | Execution started on the approved plan; baseline confirmed | Verification results rows 1-2 | STEP-02: capture Ollama timings |
 | 2026-09-21T23:06:38Z | STEP-03 | Added `Timings` with `tokens_per_second`, `prompt_tokens_per_second`, `load_ms` and `server_total_ms`, flattened into both response types; `plan_commands` and `answer_unresolved` return them. `--benchmark` prints each figure only when the server sent it; the models benchmark gained a tokens-per-second column in its model summary, ranking and detailed results, ranks on it, and states that it does not measure correctness. GPU memory now reports dedicated VRAM and, on an APU, the shared total (REQ-13) | src/llm.rs, src/lib.rs, tests/mock_ollama.rs | STEP-04: release on merge |
 | 2026-09-21T23:09:05Z | STEP-04 | `release.yml` now triggers on a push to `main` and on `workflow_dispatch`, never on a tag. A new `gate` job runs `scripts/release-gate.sh`, creates and pushes the tag itself, and every later job is conditional on its output and takes the tag from it. Permissions are `contents: read` at the top with `contents: write` only on the two jobs that write; the `crates` job that holds the token no longer restores a cache; and the false comment about the environment restricting tags is replaced by what is actually true | .github/workflows/release.yml, scripts/release-gate.sh | STEP-05: records in the feature branch, and the tap command |
+| 2026-09-24T23:25:38Z | STEP-05 | Rewrote `AGENTS.md` § Release workflow for the merge-triggered cycle and § New feature workflow for records in the feature branch, a standing pull-request title and description, and the dead-code constraint on step splitting. Added `--open-pr` to `scripts/update-homebrew-formula.sh` | AGENTS.md, scripts/update-homebrew-formula.sh | STEP-06: the remaining review findings |
 
 ### Deviations and blockers
 
@@ -846,6 +847,8 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-21T23:06:38Z | STEP-03 | REQ-02 lists four figures for `--benchmark`. `prompt_eval_duration` and `total_duration`, which REQ-01 requires capturing, would then be dead fields, so two more figures are reported: `prompt_tokens_per_second` and `server_total_ms`. Both are useful: prompt reading and answer writing are different speeds, and the server total beside cli-bot's own shows the round trip | REQ-02 is exceeded, not missed; AC-02 still holds for its four figures | User, at hand-off |
 | 2026-09-21T23:09:05Z | STEP-04 | The step said to extract the gate from the workflow for testing. It is a tracked script, `scripts/release-gate.sh`, instead: `just scripts-check` then covers it, the workflow step is one line, and the three cases can be run directly rather than against a copy | None; the requirement is met more strongly than it was written | None; planner improvement |
 | 2026-09-21T23:09:05Z | STEP-04 | Testing the gate found two real faults in the first draft: it asked git about tags relative to the manifest rather than the repository, so a manifest outside a work tree was read as "no tag exists", and it therefore reported a release for a version that was already tagged. Both are fixed and covered by case A | None; caught before the commit | None |
+| 2026-09-24T23:25:38Z | STEP-05 | REQ-06 asks that `check-release-tag.sh` accept a date as well as a timestamp. It already did: its heading test is `^## vX\.Y\.Z - `, which matches anything after the dash. Verified in all three cases rather than changed, so no edit was made to a working script | None; the requirement is met as written | None |
+| 2026-09-24T23:25:38Z | STEP-05 | The first `--open-pr` draft passed `gh --repo` a value parsed out of the remote URL, which produced `tap/remote.git` for a path remote. `gh pr create` now runs from inside the tap and reads the repository from its own remote, so there is no URL parsing at all | None; caught by the test before the commit | None |
 
 ### Verification results
 
@@ -858,12 +861,15 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-21T23:09:05Z | STEP-04 | `just lint-workflows` before and after the rewrite | pass | actionlint exit 0 both times |
 | 2026-09-21T23:09:05Z | STEP-04 | `scripts/release-gate.sh` against the three cases | pass | Already tagged (v0.4.1) → `release=false`, "already exists"; untagged with unfinished records (v9.9.9) → `release=false`, "not final"; untagged with final records → `release=true` |
 | 2026-09-21T23:09:05Z | STEP-04 | `just check`; `grep` for unpinned actions and `GITHUB_REF_NAME` | pass | Exit 0; 12 actions pinned to commit hashes, none left on a tag or branch; no `GITHUB_REF_NAME` remains |
+| 2026-09-24T23:25:38Z | STEP-05 | `check-release-tag.sh` against three changelog headings | pass | A date passes, a UTC timestamp passes, and the pre-v0.4.1 `## [9.9.9] - <date>` bracket form is rejected |
+| 2026-09-24T23:25:38Z | STEP-05 | `update-homebrew-formula.sh --open-pr` against a throwaway tap with a stubbed `gh` | pass | Branched from `origin/main`, changed only `Formula/cli-bot.rb`, committed `cli-bot 9.9.9`, pushed, and called `gh pr create --base main --head cli-bot-9.9.9`; without the flag it only edits the file, as before |
+| 2026-09-24T23:25:38Z | STEP-05 | `just check` | pass | Exit 0; coverage unchanged at 92.06% |
 
 ### Completion summary
 
 - **Implementation status:** `in-progress`
-- **Completed requirements:** PLAN-00004-REQ-01 to REQ-05, REQ-13
-- **Incomplete requirements:** REQ-06 to REQ-12, REQ-14, REQ-15
+- **Completed requirements:** PLAN-00004-REQ-01 to REQ-07, REQ-13
+- **Incomplete requirements:** REQ-08 to REQ-12, REQ-14, REQ-15
 - **Outstanding blockers:** None
 - **Review request:** Not ready
 <!-- BUILDER_WORK_LOG_END -->
