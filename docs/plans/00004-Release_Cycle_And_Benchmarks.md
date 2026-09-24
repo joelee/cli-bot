@@ -33,13 +33,13 @@ confidence: medium                # high | medium | low
 
 # Builder-maintained front matter. Builder may update only these keys after
 # explicit user approval; Delivery Planner initializes them.
-implementation_status: in-progress # not-started | in-progress | blocked | completed | abandoned
+implementation_status: completed # not-started | in-progress | blocked | completed | abandoned
 builder_agent: "Claude Code"
 builder_model: "anthropic/claude-opus-5"
 execution_branch: "feature/00004-release-cycle-and-benchmarks"
 execution_started_at: "2026-09-21T23:01:21Z"
-execution_updated_at: "2026-09-24T23:31:56Z"
-execution_completed_at: null
+execution_updated_at: "2026-09-24T23:33:48Z"
+execution_completed_at: "2026-09-24T23:33:48Z"
 current_step: "PLAN-00004-STEP-07"
 ---
 
@@ -825,7 +825,7 @@ tag `v0.5.0` by hand and dispatch the workflow to recover.
 | PLAN-00004-STEP-05 | completed | 2026-09-24T23:25:38Z | 2026-09-24T23:25:38Z | Verification results rows 8-10 | No code change needed for the date heading; see Deviations |
 | PLAN-00004-STEP-06 | completed | 2026-09-24T23:29:49Z | 2026-09-24T23:29:49Z | Verification results rows 11-13 | MED-07, LOW-03, LOW-04, LOW-07 and INFO-01 all closed |
 | PLAN-00004-STEP-07 | completed | 2026-09-24T23:31:56Z | 2026-09-24T23:31:56Z | Verification results rows 14-15 | LOW-06 closed; four reports gathered under `docs/benchmarks/` |
-| PLAN-00004-STEP-08 | not-started | — | — | — | — |
+| PLAN-00004-STEP-08 | completed | 2026-09-24T23:33:48Z | 2026-09-24T23:33:48Z | Verification results rows 16-19 | The release records are final in this branch, which is what the new cycle requires |
 
 Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 `skipped`. A skipped step requires explicit user approval recorded in Evidence.
@@ -840,6 +840,7 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-24T23:25:38Z | STEP-05 | Rewrote `AGENTS.md` § Release workflow for the merge-triggered cycle and § New feature workflow for records in the feature branch, a standing pull-request title and description, and the dead-code constraint on step splitting. Added `--open-pr` to `scripts/update-homebrew-formula.sh` | AGENTS.md, scripts/update-homebrew-formula.sh | STEP-06: the remaining review findings |
 | 2026-09-24T23:29:49Z | STEP-06 | Tracked `.agents/skills/allocating-report-numbers/` again, byte-identical to `../opencode-template`, and removed `.agents` from `.git/info/exclude`; added the script-path guard to `just scripts-check`. Shipped `cli-bot.default.toml` as the first-run template, with no editor and one benchmark model; an editor value is matched by its first word; a missing editor is a warning. An untagged model name matches `<name>:latest`. `unique_temp_dir` returns a self-removing guard and the written config owns its folder. `Cargo.toml` gained an `include` list | .agents/, cli-bot.default.toml, src/config.rs, src/lib.rs, src/llm.rs, Cargo.toml, justfile, tests/mock_ollama.rs | STEP-07: documents and the benchmark reports |
 | 2026-09-24T23:31:56Z | STEP-07 | Moved all four reports to `docs/benchmarks/` under the version each measured, with a `README.md` index that states what they do and do not measure. Updated the live links in `README.md` and `docs/usage.md`, corrected the `0.3.1` attributions to `0.3.0`, removed the closed stale-reports item from the backlog, and replaced the "regenerate the v0.3.2 report" item with one for a benchmark that measures correctness | docs/benchmarks/, README.md, docs/usage.md, docs/session-memory.md, docs/backlog.md | STEP-08: version, release records, final gate |
+| 2026-09-24T23:33:48Z | STEP-08 | Documented the new release cycle, the tokens-per-second output, the neutral first-run template and the script-path guard; closed Review 00001 in `docs/backlog.md` and recorded the two owner-only settings there; bumped to 0.5.0, wrote the final changelog heading and `docs/release/v0.5.0.md`. Plan completed | Verification results rows 16-19 | User pushes and opens the pull request into `main`; merging it releases v0.5.0 |
 
 ### Deviations and blockers
 
@@ -876,14 +877,18 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-24T23:29:49Z | STEP-06 | The script-path guard, with a deliberately broken path in `AGENTS.md` | pass | Reported `scripts/definitely-not-here.sh is named in the rules but does not exist` and failed the recipe; passes once restored |
 | 2026-09-24T23:31:56Z | STEP-07 | Test first: `git grep -n 'models-benchmark-report\\|0\.3\.1'` | recorded | Live hits in `README.md`, `docs/usage.md` (three), `docs/session-memory.md` (five) and `docs/backlog.md`; the rest are in the changelog, plans and the review, which record history and must not change |
 | 2026-09-24T23:31:56Z | STEP-07 | `just links`; `just check` | pass | 30 Markdown files check clean; `just check` exit 0; coverage 92.14% |
+| 2026-09-24T23:33:48Z | STEP-08 | Test first: `scripts/check-release-tag.sh v0.5.0` before the records were written | fails as expected | `tag v0.5.0 does not match the crate version 0.4.1` |
+| 2026-09-24T23:33:48Z | STEP-08 | `scripts/check-release-tag.sh v0.5.0`; `scripts/release-gate.sh` | pass | The records are final; the gate says `release=true`, `tag=v0.5.0`, which is what the merge will act on |
+| 2026-09-24T23:33:48Z | STEP-08 | `just ci` on the committed tree; `--help` against the STEP-01 reference; `cargo package --list` | pass | Exit 0; 178 tests; lines 5163, missed 406, 92.14% (baseline 91.82%); links ok in 32 files; `--help` byte-identical, since this plan adds no flags; the crate is 22 files, down from 63 |
+| 2026-09-24T23:33:48Z | STEP-08 | Acceptance criteria AC-01 to AC-20 | pass | Each checked with the command named in the criterion |
 
 ### Completion summary
 
-- **Implementation status:** `in-progress`
-- **Completed requirements:** PLAN-00004-REQ-01 to REQ-14
-- **Incomplete requirements:** REQ-15
-- **Outstanding blockers:** None
-- **Review request:** Not ready
+- **Implementation status:** `completed`
+- **Completed requirements:** PLAN-00004-REQ-01 to REQ-15
+- **Incomplete requirements:** None
+- **Outstanding blockers:** None. Left with the user: push, open the pull request into `main`, and protect `main` before merging
+- **Review request:** Ready. Coverage 92.14% lines (was 91.82%); 178 tests
 <!-- BUILDER_WORK_LOG_END -->
 
 ## 18. Planning change log
