@@ -63,7 +63,7 @@ cli-bot> /quit
 
 ## Session Memory
 
-Session memory is enabled by default in `0.3.1`.
+Session memory is enabled by default since `0.3.0`.
 
 By default, `cli-bot` uses the configured `session_memory.default_name` and scopes it to the current working directory, so the same session name does not leak across unrelated folders.
 
@@ -216,13 +216,13 @@ cli-bot --models-benchmark
 Or write the Markdown report directly to a file:
 
 ```bash
-cli-bot --models-benchmark docs/models-benchmark-report.md
+cli-bot --models-benchmark docs/benchmarks/v0.5.0.md
 ```
 
 You can also use:
 
 ```bash
-cli-bot --models-benchmark=docs/models-benchmark-report.md
+cli-bot --models-benchmark=docs/benchmarks/v0.5.0.md
 ```
 
 This mode:
@@ -236,7 +236,14 @@ This mode:
 
 Commands are never executed in this mode. It is for comparing model behavior and response quality.
 
-The current published benchmark report is available at [Models Benchmark Report (v0.3.2)](models-benchmark-report-v0.3.2.md), and it documents why `ornith-1.5:9b` is the default model.
+Published reports live in [docs/benchmarks/](benchmarks/README.md), one per
+release that was measured. The [v0.3.2 report](benchmarks/v0.3.2.md) is the
+one behind the choice of `ornith-1.5:9b` as the default model.
+
+Each report ranks by success rate, then by generated tokens per second, then
+by total time. Tokens per second is fair between a short answer and a long
+one; total time is dominated by how long the model took to load. None of it
+measures whether the command was **correct**.
 
 ## Color Output
 

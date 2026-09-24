@@ -94,11 +94,11 @@ Open questions the review could not answer without more evidence are in its
 environment is restricted to `v*` tags, and the mixed action versions
 across the four workflows.
 
-Now that timeouts are configurable (`MED-01`), regenerating
-`docs/models-benchmark-report-v0.3.2.md` is worthwhile: 11 of its 35 calls
-failed on the old fixed 30-second limit, so its ranking partly measured
-speed rather than answer quality. It needs the owner's hardware and a long
-run.
+A benchmark that measures whether a command is **correct**, not only how
+fast it came back. Every report so far ranks on speed and on whether an
+answer parsed, which is why none of them is on its own a reason to change
+the default model. This needs its own idea and plan: a set of requests with
+known-good answers, and a way to score a command against them.
 
 ### Tooling
 
@@ -115,8 +115,3 @@ run.
 - **Release environment setup.** Create the `release` GitHub environment
   with a required reviewer and the `CARGO_REGISTRY_TOKEN` secret; the
   Release workflow needs both before the next version can publish.
-- **Stale benchmark reports.** `docs/models-benchmark-report.md`,
-  `docs/models-benchmark-report1.md`, and
-  `docs/models-benchmark-report-v0.3.2.md` are three generated reports;
-  keep one, or move them under `docs/benchmarks/` with dated names. See
-  `REV-00001-LOW-06`.

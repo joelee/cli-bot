@@ -38,9 +38,9 @@ builder_agent: "Claude Code"
 builder_model: "anthropic/claude-opus-5"
 execution_branch: "feature/00004-release-cycle-and-benchmarks"
 execution_started_at: "2026-09-21T23:01:21Z"
-execution_updated_at: "2026-09-24T23:29:49Z"
+execution_updated_at: "2026-09-24T23:31:56Z"
 execution_completed_at: null
-current_step: "PLAN-00004-STEP-06"
+current_step: "PLAN-00004-STEP-07"
 ---
 
 # Delivery Plan 00004: Release Cycle And Benchmarks
@@ -824,7 +824,7 @@ tag `v0.5.0` by hand and dispatch the workflow to recover.
 | PLAN-00004-STEP-04 | completed | 2026-09-21T23:09:05Z | 2026-09-21T23:09:05Z | Verification results rows 5-7 | The live run is this plan's own merge; see section 16 |
 | PLAN-00004-STEP-05 | completed | 2026-09-24T23:25:38Z | 2026-09-24T23:25:38Z | Verification results rows 8-10 | No code change needed for the date heading; see Deviations |
 | PLAN-00004-STEP-06 | completed | 2026-09-24T23:29:49Z | 2026-09-24T23:29:49Z | Verification results rows 11-13 | MED-07, LOW-03, LOW-04, LOW-07 and INFO-01 all closed |
-| PLAN-00004-STEP-07 | not-started | — | — | — | — |
+| PLAN-00004-STEP-07 | completed | 2026-09-24T23:31:56Z | 2026-09-24T23:31:56Z | Verification results rows 14-15 | LOW-06 closed; four reports gathered under `docs/benchmarks/` |
 | PLAN-00004-STEP-08 | not-started | — | — | — | — |
 
 Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
@@ -839,6 +839,7 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-21T23:09:05Z | STEP-04 | `release.yml` now triggers on a push to `main` and on `workflow_dispatch`, never on a tag. A new `gate` job runs `scripts/release-gate.sh`, creates and pushes the tag itself, and every later job is conditional on its output and takes the tag from it. Permissions are `contents: read` at the top with `contents: write` only on the two jobs that write; the `crates` job that holds the token no longer restores a cache; and the false comment about the environment restricting tags is replaced by what is actually true | .github/workflows/release.yml, scripts/release-gate.sh | STEP-05: records in the feature branch, and the tap command |
 | 2026-09-24T23:25:38Z | STEP-05 | Rewrote `AGENTS.md` § Release workflow for the merge-triggered cycle and § New feature workflow for records in the feature branch, a standing pull-request title and description, and the dead-code constraint on step splitting. Added `--open-pr` to `scripts/update-homebrew-formula.sh` | AGENTS.md, scripts/update-homebrew-formula.sh | STEP-06: the remaining review findings |
 | 2026-09-24T23:29:49Z | STEP-06 | Tracked `.agents/skills/allocating-report-numbers/` again, byte-identical to `../opencode-template`, and removed `.agents` from `.git/info/exclude`; added the script-path guard to `just scripts-check`. Shipped `cli-bot.default.toml` as the first-run template, with no editor and one benchmark model; an editor value is matched by its first word; a missing editor is a warning. An untagged model name matches `<name>:latest`. `unique_temp_dir` returns a self-removing guard and the written config owns its folder. `Cargo.toml` gained an `include` list | .agents/, cli-bot.default.toml, src/config.rs, src/lib.rs, src/llm.rs, Cargo.toml, justfile, tests/mock_ollama.rs | STEP-07: documents and the benchmark reports |
+| 2026-09-24T23:31:56Z | STEP-07 | Moved all four reports to `docs/benchmarks/` under the version each measured, with a `README.md` index that states what they do and do not measure. Updated the live links in `README.md` and `docs/usage.md`, corrected the `0.3.1` attributions to `0.3.0`, removed the closed stale-reports item from the backlog, and replaced the "regenerate the v0.3.2 report" item with one for a benchmark that measures correctness | docs/benchmarks/, README.md, docs/usage.md, docs/session-memory.md, docs/backlog.md | STEP-08: version, release records, final gate |
 
 ### Deviations and blockers
 
@@ -853,6 +854,8 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-24T23:29:49Z | STEP-06 | The temporary-folder guard first deleted each configuration folder the moment `ConfigOptions::write` returned, because the guard was dropped there rather than held. `write` now returns a value that owns the folder, so it lives exactly as long as the test. Two benchmark reports were also written beside their guarded folder rather than inside it, and leaked; they are now written inside it | None; both found by the tests before the commit | None |
 | 2026-09-24T23:29:49Z | STEP-06 | 11,851 temporary folders, 46 MB, had accumulated from runs before this fix. Removed | None | None |
 | 2026-09-24T23:30:31Z | STEP-06 | The step commit was first made with `git add -A`, which swept in two machine-local symlinks under `.agents/skills/` pointing at absolute paths in `../opencode-template`; they would be broken for anyone else. Untracked them, added a `.gitignore` rule that keeps them out while leaving the tracked skill tracked, and amended the unpushed commit | None in the committed tree; caught before pushing | None |
+| 2026-09-24T23:31:56Z | STEP-07 | REQ-14 says to update the link in `docs/release/v0.4.0.md` "which is pinned to a tag and must keep resolving". The opposite is true: it points at `blob/v0.4.0/docs/models-benchmark-report-v0.3.2.md`, which is where the file sits in the v0.4.0 tree, so it keeps resolving only by being left alone. Updating it would have broken it. Left unchanged | None; the requirement's intent, a link that resolves, is met by not touching it | None; planner error |
+| 2026-09-24T23:31:56Z | STEP-07 | D-10 guessed the two unnamed legacy reports measured v0.2.1 and v0.3.0. Git history gives the real answer: they were added by the v0.2.1 and v0.2.2 release commits, and they are named for those | None; the naming is now evidence-based | None |
 
 ### Verification results
 
@@ -871,12 +874,14 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-24T23:29:49Z | STEP-06 | Test first: each finding's failing check | recorded | The skill path missing from the repository; `--check` failing without Neovim; `is_known_editor("code --wait")` false; `gemma4` reported missing; 11,851 temporary folders left behind; `cargo package --list` showing 63 files |
 | 2026-09-24T23:29:49Z | STEP-06 | `just check`; `cargo package --list`; temporary folders before and after a full run | pass | Exit 0; 178 tests; coverage 92.14%; the crate is 21 files with none under `docs/`, `.github/`, `scripts/`, `.agents/` or `tests/`, down from 63; a full `just check` leaves no `cli-bot-*` entry |
 | 2026-09-24T23:29:49Z | STEP-06 | The script-path guard, with a deliberately broken path in `AGENTS.md` | pass | Reported `scripts/definitely-not-here.sh is named in the rules but does not exist` and failed the recipe; passes once restored |
+| 2026-09-24T23:31:56Z | STEP-07 | Test first: `git grep -n 'models-benchmark-report\\|0\.3\.1'` | recorded | Live hits in `README.md`, `docs/usage.md` (three), `docs/session-memory.md` (five) and `docs/backlog.md`; the rest are in the changelog, plans and the review, which record history and must not change |
+| 2026-09-24T23:31:56Z | STEP-07 | `just links`; `just check` | pass | 30 Markdown files check clean; `just check` exit 0; coverage 92.14% |
 
 ### Completion summary
 
 - **Implementation status:** `in-progress`
-- **Completed requirements:** PLAN-00004-REQ-01 to REQ-13
-- **Incomplete requirements:** REQ-14, REQ-15
+- **Completed requirements:** PLAN-00004-REQ-01 to REQ-14
+- **Incomplete requirements:** REQ-15
 - **Outstanding blockers:** None
 - **Review request:** Not ready
 <!-- BUILDER_WORK_LOG_END -->
