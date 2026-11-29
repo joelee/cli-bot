@@ -13,14 +13,14 @@ categories = ["command-line-utilities"]
 # package carries docs/, .github/, scripts/ and the numbered records, which
 # are repository history, not part of the tool.
 include = [
-    "src/**/*.rs",
-    "cli-bot.toml",
-    "cli-bot.default.toml",
-    "README.md",
-    "LICENSE",
-    "CHANGELOG.md",
-    "Cargo.toml",
-    "Cargo.lock",
+    "/src/**/*.rs",
+    "/cli-bot.toml",
+    "/cli-bot.default.toml",
+    "/README.md",
+    "/LICENSE",
+    "/CHANGELOG.md",
+    "/Cargo.toml",
+    "/Cargo.lock",
 ]
 
 [dependencies]

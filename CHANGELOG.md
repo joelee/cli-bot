@@ -14,10 +14,14 @@ The format is based on Keep a Changelog.
 
 ### Changed
 
-- Releases run from the merge to `main`: the workflow checks the release records, creates the tag itself, builds, publishes, and opens the Homebrew formula pull request. The separate release commit, the manual tag, and the second pull request are gone (PLAN-00004)
+- Releases run from the merge to `main`: the workflow checks the release records, creates the tag itself, builds, waits for approval, and publishes. The separate release commit, the manual tag, and the second pull request are gone, and `scripts/update-homebrew-formula.sh --open-pr` opens the tap's pull request in one command (PLAN-00004)
 - `--check` accepts a model name without a tag, comparing it against `<name>:latest` (`REV-00001-LOW-04`)
 - The default configuration written on first run no longer carries the maintainer's own editor or an eight-model benchmark list (`REV-00001-LOW-03`)
 - Benchmark reports live under `docs/benchmarks/` (`REV-00001-LOW-06`)
+
+### Security
+
+- Dependencies updated for RUSTSEC-2026-0346, -0347, -0348, -0349, -0381, -0382 and -0592: `rustls` 0.23.46, `rustls-webpki` 0.103.17, `webpki-roots` 1.0.12, `url` 2.5.9. All are patch releases; cli-bot's own code is unchanged
 
 ## v0.4.1 - 2026-09-21T19:29:37Z
 
