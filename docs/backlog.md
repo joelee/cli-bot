@@ -62,15 +62,6 @@ answer parsed, which is why none of them is on its own a reason to change
 the default model. This needs its own idea and plan: a set of requests with
 known-good answers, and a way to score a command against them.
 
-### Settings only the repository owner can make
-
-- **Protect `main`.** Require a pull request and passing checks. Since
-  v0.5.0 a merge to `main` with final release records publishes to
-  crates.io, so a direct push would publish with no pull request at all.
-- **The `release` environment** has a required reviewer, which is what gates
-  the publish, and no deployment branch policy. That is deliberate: the
-  gate job decides what is released, not the environment.
-
 ### Tooling
 
 - **A pseudo-terminal test harness.** `src/prompt.rs` sits at 71.65% line

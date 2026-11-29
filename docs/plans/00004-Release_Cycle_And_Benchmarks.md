@@ -38,7 +38,7 @@ builder_agent: "Claude Code"
 builder_model: "anthropic/claude-opus-5"
 execution_branch: "feature/00004-release-cycle-and-benchmarks"
 execution_started_at: "2026-09-21T23:01:21Z"
-execution_updated_at: "2026-09-24T23:33:48Z"
+execution_updated_at: "2026-11-29T12:52:18Z"
 execution_completed_at: "2026-09-24T23:33:48Z"
 current_step: "PLAN-00004-STEP-07"
 ---
@@ -841,6 +841,8 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-24T23:29:49Z | STEP-06 | Tracked `.agents/skills/allocating-report-numbers/` again, byte-identical to `../opencode-template`, and removed `.agents` from `.git/info/exclude`; added the script-path guard to `just scripts-check`. Shipped `cli-bot.default.toml` as the first-run template, with no editor and one benchmark model; an editor value is matched by its first word; a missing editor is a warning. An untagged model name matches `<name>:latest`. `unique_temp_dir` returns a self-removing guard and the written config owns its folder. `Cargo.toml` gained an `include` list | .agents/, cli-bot.default.toml, src/config.rs, src/lib.rs, src/llm.rs, Cargo.toml, justfile, tests/mock_ollama.rs | STEP-07: documents and the benchmark reports |
 | 2026-09-24T23:31:56Z | STEP-07 | Moved all four reports to `docs/benchmarks/` under the version each measured, with a `README.md` index that states what they do and do not measure. Updated the live links in `README.md` and `docs/usage.md`, corrected the `0.3.1` attributions to `0.3.0`, removed the closed stale-reports item from the backlog, and replaced the "regenerate the v0.3.2 report" item with one for a benchmark that measures correctness | docs/benchmarks/, README.md, docs/usage.md, docs/session-memory.md, docs/backlog.md | STEP-08: version, release records, final gate |
 | 2026-09-24T23:33:48Z | STEP-08 | Documented the new release cycle, the tokens-per-second output, the neutral first-run template and the script-path guard; closed Review 00001 in `docs/backlog.md` and recorded the two owner-only settings there; bumped to 0.5.0, wrote the final changelog heading and `docs/release/v0.5.0.md`. Plan completed | Verification results rows 16-19 | User pushes and opens the pull request into `main`; merging it releases v0.5.0 |
+| 2026-11-29T12:40:00Z | After completion | At the user's request: added the required checks to the `Main - PR Only` ruleset, pushed the branch, opened pull request #15, and fixed its failed audit with patched dependencies | Cargo.lock, Cargo.toml, CHANGELOG.md, docs/release/v0.5.0.md, AGENTS.md | User merges |
+| 2026-11-29T12:52:18Z | After completion | Release moved from merge to the user's signed tag, as the user directed; see Deviations | .github/workflows/release.yml, scripts/release-gate.sh, AGENTS.md, docs/crates-release.md, docs/developer-guide.md, CHANGELOG.md, docs/release/v0.5.0.md, docs/backlog.md | User merges #15, then pushes a signed `v0.5.0` tag on the merge commit |
 
 ### Deviations and blockers
 
@@ -857,6 +859,8 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 | 2026-09-24T23:30:31Z | STEP-06 | The step commit was first made with `git add -A`, which swept in two machine-local symlinks under `.agents/skills/` pointing at absolute paths in `../opencode-template`; they would be broken for anyone else. Untracked them, added a `.gitignore` rule that keeps them out while leaving the tracked skill tracked, and amended the unpushed commit | None in the committed tree; caught before pushing | None |
 | 2026-09-24T23:31:56Z | STEP-07 | REQ-14 says to update the link in `docs/release/v0.4.0.md` "which is pinned to a tag and must keep resolving". The opposite is true: it points at `blob/v0.4.0/docs/models-benchmark-report-v0.3.2.md`, which is where the file sits in the v0.4.0 tree, so it keeps resolving only by being left alone. Updating it would have broken it. Left unchanged | None; the requirement's intent, a link that resolves, is met by not touching it | None; planner error |
 | 2026-09-24T23:31:56Z | STEP-07 | D-10 guessed the two unnamed legacy reports measured v0.2.1 and v0.3.0. Git history gives the real answer: they were added by the v0.2.1 and v0.2.2 release commits, and they are named for those | None; the naming is now evidence-based | None |
+| 2026-11-29T12:33:14Z | After completion | Pull request #15's first CI run failed `cargo deny`: seven RUSTSEC advisories published after September against `rustls`, `rustls-webpki`, `webpki-roots` and `url`. Updated each to its patched release in `Cargo.lock` only, and recorded it under v0.5.0. The same commit corrected the v0.5.0 changelog's claim that the workflow opens the Homebrew pull request, and anchored the crate's `include` patterns to the package root, because a gitignored `.opencode/node_modules/` had made the local publish dry run fail | None on scope; the crate still packages 21 files | None |
+| 2026-11-29T12:52:18Z | STEP-04 | **REQ for release on merge reversed, at the user's direction, before it ever ran.** The user's rule: the agent may push and open a pull request after the user's review and approval; merging into `main` and creating a **signed** version tag are the user's; the agent may release to crates.io once the user has tagged. A workflow-created tag cannot be the user's signed tag, so `release.yml` again runs on a `v*` tag, and `scripts/release-gate.sh <tag>` now fails the run unless the tag is annotated, signed and verified by GitHub, on `main`, and matches final records (via `check-release-tag.sh`). The agent's publish is approving the pending `release` deployment. Kept from STEP-04/05: final records in the feature branch, no release commit or second pull request, the pinned actions and permissions. `AGENTS.md`, `docs/crates-release.md` (which still described the pre-PLAN-00004 flow), `docs/developer-guide.md`, the v0.5.0 changelog and notes, and the backlog follow | AC for "merge releases" no longer holds by design; the release now needs the user's tag. Gate exercised in a scratch clone: no tag, lightweight, unsigned, wrong version, forged signature unknown to GitHub, and a valid case | User, given: signed tag, and approval of the deployment |
 
 ### Verification results
 
@@ -887,7 +891,7 @@ Allowed status values: `not-started`, `in-progress`, `blocked`, `completed`,
 - **Implementation status:** `completed`
 - **Completed requirements:** PLAN-00004-REQ-01 to REQ-15
 - **Incomplete requirements:** None
-- **Outstanding blockers:** None. Left with the user: push, open the pull request into `main`, and protect `main` before merging
+- **Outstanding blockers:** None. Pull request #15 is open with required checks on `main`. Left with the user: merge it, then push a signed `v0.5.0` tag on the merge commit
 - **Review request:** Ready. Coverage 92.14% lines (was 91.82%); 178 tests
 <!-- BUILDER_WORK_LOG_END -->
 

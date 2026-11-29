@@ -1,21 +1,21 @@
 name: Release
 
-# Runs on every push to main, and releases on almost none of them:
-# scripts/release-gate.sh releases only when the crate version has no tag
-# yet and its records are final, so an ordinary merge does nothing and says
-# so. When it does release, this workflow creates the tag itself, builds the
-# binaries, and then waits: the `release` environment holds the crates.io
-# token and a required reviewer, so nothing is published until a maintainer
-# approves. Publishing cannot be undone, only yanked. The GitHub release is
-# created from docs/release/<tag>.md, with its binaries attached in the same
-# call, because a release is immutable once it exists.
+# Runs when the maintainer pushes a signed version tag such as v0.5.0 onto
+# the merge commit of a release pull request. Merging alone releases
+# nothing. scripts/release-gate.sh checks the tag first: signed and verified
+# by GitHub, on main, matching the crate version, with final release
+# records. Then the binaries are built and the workflow waits: the `release`
+# environment holds the crates.io token and a required reviewer, so nothing
+# is published until that deployment is approved. Publishing cannot be
+# undone, only yanked. The GitHub release is created from
+# docs/release/<tag>.md, with its binaries attached in the same call,
+# because a release is immutable once it exists.
 #
-# A tag pushed with GITHUB_TOKEN does not start another workflow run, which
-# is why the tag is created here rather than by a separate job that would
-# then trigger nothing.
+# To re-run a release without a new tag, dispatch it from the tag:
+#   gh workflow run release.yml --ref vX.Y.Z
 on:
   push:
-    branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -23,42 +23,38 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  TAG: ${{ github.ref_name }}
 
 jobs:
   gate:
-    name: Decide whether to release
+    name: Check the tag
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      release: ${{ steps.gate.outputs.release }}
-      tag: ${{ steps.gate.outputs.tag }}
     steps:
+      - name: Require a tag
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "error: run this workflow from a version tag, not the $TAG branch:" >&2
+            echo "  gh workflow run release.yml --ref vX.Y.Z" >&2
+            exit 1
+          fi
+      # Full history and every branch, so the gate can tell whether the
+      # tagged commit is on main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - id: gate
-        run: scripts/release-gate.sh
-      - name: Create the tag
-        if: steps.gate.outputs.release == 'true'
+      # Fetched again by name so the local tag is the annotated, signed tag
+      # object itself and not a plain reference to its commit.
+      - run: git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+      - run: scripts/release-gate.sh "$TAG"
         env:
-          TAG: ${{ steps.gate.outputs.tag }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag "$TAG"
-          git push origin "$TAG"
+          GH_TOKEN: ${{ github.token }}
 
   verify:
-    name: Check the tag and the package
+    name: Check the package
     needs: gate
-    if: needs.gate.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: scripts/check-release-tag.sh "$TAG"
-        env:
-          TAG: ${{ needs.gate.outputs.tag }}
       # Keep the version in step with rust-toolchain.toml.
       - uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
         with:
@@ -76,7 +72,7 @@ jobs:
 
   binaries:
     name: Build ${{ matrix.target }}
-    needs: [gate, verify]
+    needs: verify
     strategy:
       matrix:
         include:
@@ -90,8 +86,6 @@ jobs:
           # entry with REV-00001-MED-08; the packaging step below is kept
           # ready for it.
     runs-on: ${{ matrix.os }}
-    env:
-      TAG: ${{ needs.gate.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # Keep the version in step with rust-toolchain.toml.
@@ -140,12 +134,12 @@ jobs:
 
   crates:
     name: Publish to crates.io
-    needs: [gate, binaries]
+    needs: binaries
     runs-on: ubuntu-latest
     # The `release` environment holds the crates.io token and a required
     # reviewer, who must approve before anything is published. It has no
-    # deployment branch policy: the gate job, not the environment, is what
-    # decides that this commit should be released.
+    # deployment branch policy, because it deploys tags: the gate job is
+    # what decides that a tag is signed, on main, and ready to release.
     environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -161,12 +155,10 @@ jobs:
 
   release:
     name: Create the GitHub release and attach binaries
-    needs: [gate, crates]
+    needs: crates
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      TAG: ${{ needs.gate.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8

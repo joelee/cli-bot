@@ -14,7 +14,7 @@ The format is based on Keep a Changelog.
 
 ### Changed
 
-- Releases run from the merge to `main`: the workflow checks the release records, creates the tag itself, builds, waits for approval, and publishes. The separate release commit, the manual tag, and the second pull request are gone, and `scripts/update-homebrew-formula.sh --open-pr` opens the tap's pull request in one command (PLAN-00004)
+- The release records are written final in the feature pull request, so the separate release commit and the second pull request are gone. A release starts from the maintainer's signed version tag on the merge commit; `scripts/release-gate.sh` fails the run unless the tag is signed and verified by GitHub, on `main`, and matches final records. `scripts/update-homebrew-formula.sh --open-pr` opens the tap's pull request in one command (PLAN-00004)
 - `--check` accepts a model name without a tag, comparing it against `<name>:latest` (`REV-00001-LOW-04`)
 - The default configuration written on first run no longer carries the maintainer's own editor or an eight-model benchmark list (`REV-00001-LOW-03`)
 - Benchmark reports live under `docs/benchmarks/` (`REV-00001-LOW-06`)
