@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+
+- `cli-bot --shell`: a shell that wraps bash (PLAN-00004). A line that is a valid bash command is passed straight to one long-lived bash process, so `cd`, variables, aliases and functions persist; any other line is translated from natural language as before. A line the local check cannot settle is put to a light classifier model, and to the user when that is not enough. When a command fails, cli-bot explains the error and can offer a fix, which always needs approval. New `[shell]` configuration section
+
 ## v0.4.1 - 2026-09-21T19:29:37Z
 
 ### Added
