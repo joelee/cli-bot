@@ -1,6 +1,6 @@
 [package]
 name = "cli-bot"
-version = "0.4.1"
+version = "0.5.0"
 edition = "2024"
 description = "Translate natural-language requests into shell commands with Ollama"
 license = "Apache-2.0"
@@ -9,6 +9,19 @@ repository = "https://github.com/joelee/cli-bot"
 homepage = "https://github.com/joelee/cli-bot"
 keywords = ["cli", "shell", "ollama", "llm"]
 categories = ["command-line-utilities"]
+# Only what the crate needs to build and explain itself. Without this the
+# package carries docs/, .github/, scripts/ and the numbered records, which
+# are repository history, not part of the tool.
+include = [
+    "/src/**/*.rs",
+    "/cli-bot.toml",
+    "/cli-bot.default.toml",
+    "/README.md",
+    "/LICENSE",
+    "/CHANGELOG.md",
+    "/Cargo.toml",
+    "/Cargo.lock",
+]
 
 [dependencies]
 anyhow = "1.0"

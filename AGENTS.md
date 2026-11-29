@@ -86,27 +86,44 @@ Update when behavior, commands, config, architecture, or user workflow changes:
 2. Create branch from `main`: `git switch -c feature/<NNNNN>-<feature_name>`, where `NNNNN` is the plan number.
 3. Add a `CHANGELOG.md` entry under `Unreleased`.
 4. Create the plan in `docs/plans/` as `docs/plans/AGENTS.md` directs: a numbered file allocated with `.agents/skills/allocating-report-numbers/allocate-report.sh`. Plans are never renamed or moved; their status lives in the front matter.
-5. Plan must include scope, TDD unit tests, integration tests, config/secrets impact, observability, docs, coverage target, risks, and the `docs/release/vX.Y.Z.md` draft when the work releases a version.
+5. Plan must include scope, TDD unit tests, integration tests, config/secrets impact, observability, docs, coverage target, risks, and the release records when the work releases a version.
 6. The user approves the plan. Work starts only after approval.
 7. Write failing unit tests first; mock external interfaces.
 8. Implement minimal code; add integration tests; update docs/config/backlog.
 9. Commit each plan step as `build: complete PLAN-<NNNNN>-STEP-<NN> - <title>` after its verification passes, and keep the plan's Builder Work Log current.
 10. Run `just ci` and ensure coverage >= 80%.
-11. Report changed files, tests run, coverage result, docs updated, and backlog updates.
+11. Report changed files, tests run, coverage result, docs updated, and backlog updates. Always supply a pull-request title and description, whether or not they were asked for.
+
+When splitting a plan into steps, remember that `just lint` denies dead code: a step that adds a type, a module, or a configuration field cannot be committed before the step that reads it. Plan them as one step.
 
 ## Release workflow
-1. Use SemVer `vMAJOR.MINOR.PATCH`. If no version is given, increment PATCH. The plan's documentation step bumps `Cargo.toml` and `Cargo.lock` and writes the `docs/release/vX.Y.Z.md` draft.
-2. Agent completes the plan: all checks pass, coverage >= 80%, branch CI passes. Agent hands off with the evidence.
-3. User reviews and approves the work.
-4. Agent finalises the release in one commit, `release: vX.Y.Z - <top feature>`:
-   - `CHANGELOG.md`: rename `Unreleased` to `vX.Y.Z - <UTC timestamp of this commit>` and add a fresh `Unreleased` above it.
-   - `docs/release/vX.Y.Z.md`: remove the draft line; name the date, plan, and PR, not a commit hash. Use absolute links pinned to the tag (`https://github.com/joelee/cli-bot/blob/vX.Y.Z/...`), because the GitHub release page cannot resolve relative ones.
-   - `README.md` and other docs: remove pre-release wording such as "being prepared".
-   - Run `scripts/check-release-tag.sh vX.Y.Z`, and suggest the PR title and description.
-5. User verifies, pushes the branch, and opens a PR to `main`; there is no `develop` branch. `main` accepts only PRs whose checks pass. Agent debugs PR CI failures on the branch. User gets the PR approved and merged.
-6. User pulls `main`, tags the merge commit, and pushes the tag. The Release workflow checks the tag and release records and builds binaries. After the user approves the pending `release` deployment, it publishes to crates.io and then creates the GitHub release from `docs/release/vX.Y.Z.md`. Do not create the release by hand. The agent never pushes, tags, or publishes. A published crate version can only be yanked, never replaced.
-7. User checks the release page and crates.io. Agent helps debug a failed release run.
-8. Once crates.io has the version, agent runs `scripts/update-homebrew-formula.sh vX.Y.Z` (tap at `../homebrew-oss`) and commits the formula change on a branch in the tap, never on its `main`. User pushes it and merges once the tap's macOS formula test passes.
+
+The release records travel in the feature pull request, so there is no separate release commit. Merging releases nothing: a release starts only when the user pushes a signed version tag onto the merge commit.
+
+Who does what:
+- **Agent:** after the user has reviewed and approved the work, pushes the branch and opens the pull request to `main`; once the user has pushed the tag, may publish to crates.io by approving the pending `release` deployment.
+- **User:** merges the pull request into `main`, and creates and pushes the signed version tag. The agent never merges into `main` and never creates or pushes a version tag.
+
+1. Use SemVer `vMAJOR.MINOR.PATCH`. If no version is given, increment PATCH. A new user-visible capability takes the MINOR.
+2. The plan's documentation step writes all of the release records in the feature branch, final, not as a draft:
+   - `Cargo.toml` and `Cargo.lock` at the new version.
+   - `CHANGELOG.md`: rename `Unreleased` to `## vX.Y.Z - <date>` and add a fresh `Unreleased` above it.
+   - `docs/release/vX.Y.Z.md`: name the date, plan, and pull request, not a commit hash. Use absolute links pinned to the tag (`https://github.com/joelee/cli-bot/blob/vX.Y.Z/...`), because the GitHub release page cannot resolve relative ones. No `Draft` line.
+   - `README.md` and other docs: no pre-release wording such as "being prepared".
+   - `scripts/check-release-tag.sh vX.Y.Z` must pass before the step is complete.
+3. Agent completes the plan: all checks pass, coverage >= 80%. Agent hands off with the evidence, a pull-request title, and a description.
+4. User reviews the work and approves it. Agent then pushes the branch and opens the pull request to `main` with that title and description. `main` accepts only pull requests whose required checks (`Verify Rust Project`, `Unit Test Coverage`) pass. Agent debugs pull-request CI failures on the branch and pushes the fixes.
+5. User merges the pull request, then tags the merge commit and pushes the tag:
+   ```bash
+   git switch main && git pull --ff-only
+   git tag -s vX.Y.Z -m "cli-bot vX.Y.Z"
+   git push origin vX.Y.Z
+   ```
+6. The tag starts the Release workflow. `scripts/release-gate.sh` fails the run unless the tag is signed and verified by GitHub, points at a commit on `main`, matches the crate version, and its release records are final. The workflow then builds the binaries and waits on the `release` deployment. Agent may approve it (`gh api repos/joelee/cli-bot/actions/runs/<run>/pending_deployments`) once the run has reached that point, after reporting the gate and build results; approving publishes to crates.io and then creates the GitHub release with the binaries. Never run `cargo publish` from a machine and never create a GitHub release by hand. A published crate version can only be yanked, never replaced.
+7. User checks the release page and crates.io. Agent helps debug a failed release run; `gh workflow run release.yml --ref vX.Y.Z` re-runs it from the same tag.
+8. Once crates.io has the version, agent runs `scripts/update-homebrew-formula.sh vX.Y.Z --open-pr` (tap at `../homebrew-oss`), which branches, commits, pushes and opens the pull request there, never on the tap's default branch. User merges it once the tap's macOS formula test passes.
+
+To release later rather than straight after the merge, merge and tag when ready; the records only have to be final at the tagged commit.
 
 ## Known deviations
 Rules above that the code does not meet yet. Do not make them worse; each is tracked in `docs/backlog.md` under `Agent suggested next steps`.
@@ -128,7 +145,8 @@ Rules above that the code does not meet yet. Do not make them worse; each is tra
 - `.githooks/pre-commit`: runs `just check`
 - `deny.toml`: `cargo deny` policy behind `just audit`
 - `scripts/check-links.sh`: Markdown link check behind `just links`
-- `scripts/check-release-tag.sh`: tag and release-record check run by the Release workflow
+- `scripts/check-release-tag.sh`: tag and release-record check, run by `scripts/release-gate.sh` and by hand before a release
 - `scripts/update-homebrew-formula.sh`: points the Homebrew tap's formula at a published release
-- `.github/workflows/release.yml`: tag-driven pipeline that builds binaries, publishes to crates.io after the `release` environment is approved, and creates the GitHub release
+- `scripts/release-gate.sh`: the Release workflow's first check that a pushed tag is signed, on `main`, and ready to release
+- `.github/workflows/release.yml`: runs on a signed `v*` tag; builds binaries, publishes to crates.io after the `release` deployment is approved, and creates the GitHub release
 - `docs/`: project documentation; `docs/plans/`, `docs/ideas/`, `docs/reviews/`, and `docs/release/` hold numbered records and release notes

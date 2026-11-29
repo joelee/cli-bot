@@ -24,7 +24,7 @@ fn plans_commands_via_generate_endpoint() {
     );
 
     let config_path = write_config(server.base_url(), false, false, None, None, false);
-    let cli = sample_cli(config_path, vec!["Ping google five times"]);
+    let cli = sample_cli(config_path.path(), vec!["Ping google five times"]);
 
     run(cli).expect("generate backend should succeed");
 
@@ -46,7 +46,7 @@ fn plans_commands_via_chat_endpoint() {
     );
 
     let config_path = write_config(server.base_url(), true, false, None, None, false);
-    let cli = sample_cli(config_path, vec!["Ping google five times"]);
+    let cli = sample_cli(config_path.path(), vec!["Ping google five times"]);
 
     run(cli).expect("chat backend should succeed");
 
@@ -73,7 +73,7 @@ fn unresolved_fallback_uses_generate_endpoint_twice() {
     );
 
     let config_path = write_config(server.base_url(), false, false, None, None, false);
-    let cli = sample_cli(config_path, vec!["spell mantainence"]);
+    let cli = sample_cli(config_path.path(), vec!["spell mantainence"]);
 
     run(cli).expect("generate unresolved fallback should succeed");
 
@@ -98,7 +98,7 @@ fn unresolved_fallback_uses_chat_endpoint_then_plain_text_chat() {
     );
 
     let config_path = write_config(server.base_url(), true, false, None, None, false);
-    let cli = sample_cli(config_path, vec!["spell mantainence"]);
+    let cli = sample_cli(config_path.path(), vec!["spell mantainence"]);
 
     run(cli).expect("chat unresolved fallback should succeed");
 
@@ -125,7 +125,7 @@ fn check_hits_ollama_version_and_tags_endpoints() {
     );
 
     let config_path = write_config(server.base_url(), true, false, None, None, false);
-    let mut cli = sample_cli(config_path, vec![]);
+    let mut cli = sample_cli(config_path.path(), vec![]);
     cli.check = true;
 
     run(cli).expect("check should succeed against mock Ollama");
@@ -183,7 +183,7 @@ fn session_commands_list_show_and_prune() {
         true,
     );
 
-    let mut list_cli = sample_cli(config_path.clone(), vec![]);
+    let mut list_cli = sample_cli(config_path.path(), vec![]);
     list_cli.session_list = true;
     list_cli.no_session = false;
     run(list_cli).expect("session list should succeed");
@@ -225,7 +225,7 @@ fn session_commands_list_show_and_prune() {
     )
     .expect("current session should write");
 
-    let mut show_cli = sample_cli(config_path, vec![]);
+    let mut show_cli = sample_cli(config_path.path(), vec![]);
     show_cli.session_show = true;
     show_cli.no_session = false;
     run(show_cli).expect("session show should succeed");
@@ -369,7 +369,7 @@ fn run_with_prompter_drives_the_same_flow_as_run() {
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
     let prompter = ScriptedPrompter::silent();
 
-    run_with_prompter(session_cli(config_path, vec!["print ok"]), &prompter)
+    run_with_prompter(session_cli(config_path.path(), vec!["print ok"]), &prompter)
         .expect("a single planned command should run without any prompt");
 
     assert_eq!(prompter.asked(), Vec::new());
@@ -395,6 +395,33 @@ fn plan_with_commands(commands: &[&str]) -> MockResponse {
         .collect::<Vec<_>>();
     MockResponse::generated(
         &serde_json::json!({"summary": "x", "unresolved": false, "commands": entries}).to_string(),
+    )
+}
+
+/// A planner reply carrying the timings Ollama reports alongside it.
+fn plan_for_with_timings(command: &str) -> MockResponse {
+    let plan = serde_json::json!({
+        "summary": "x",
+        "unresolved": false,
+        "commands": [{
+            "command": command,
+            "description": "d",
+            "potentially_destructive": false,
+            "recommended": true,
+        }],
+    })
+    .to_string();
+    MockResponse::json(
+        &serde_json::json!({
+            "response": plan,
+            "eval_count": 10,
+            "eval_duration": 255_555_000_u64,
+            "prompt_eval_count": 5,
+            "prompt_eval_duration": 86_884_000_u64,
+            "load_duration": 8_614_861_799_u64,
+            "total_duration": 8_962_347_492_u64,
+        })
+        .to_string(),
     )
 }
 
@@ -430,7 +457,7 @@ fn executes_command_and_saves_session_turn_with_captured_output() {
         ..ConfigOptions::with_session(&storage_dir)
     }
     .write(server.base_url());
-    let mut cli = session_cli(config_path, vec!["print", "ok"]);
+    let mut cli = session_cli(config_path.path(), vec!["print", "ok"]);
     cli.benchmark = true;
     cli.print_plan = true;
 
@@ -454,7 +481,7 @@ fn a_failed_command_keeps_its_status_and_is_remembered() {
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
     let prompter = ScriptedPrompter::silent().with_confirmations([true]);
 
-    let error = run_with_prompter(session_cli(config_path, vec!["fail"]), &prompter)
+    let error = run_with_prompter(session_cli(config_path.path(), vec!["fail"]), &prompter)
         .expect_err("exit 3 should fail");
 
     assert_eq!(
@@ -499,7 +526,7 @@ fn interactive_mode_survives_a_planner_error_and_keeps_asking() {
     );
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
     let prompter = ScriptedPrompter::silent().with_requests(["first request", "second request"]);
-    let mut cli = session_cli(config_path, vec![]);
+    let mut cli = session_cli(config_path.path(), vec![]);
     cli.interactive = true;
 
     run_with_prompter(cli, &prompter).expect("end of input ends the session cleanly");
@@ -536,12 +563,32 @@ fn a_planner_error_outside_interactive_mode_is_still_fatal() {
     let config_path = ConfigOptions::default().write(server.base_url());
 
     let error = run_with_prompter(
-        sample_cli(config_path, vec!["do something"]),
+        sample_cli(config_path.path(), vec!["do something"]),
         &ScriptedPrompter::silent(),
     )
     .expect_err("a single request has nowhere to recover to");
 
     assert!(format!("{error:#}").contains("did not contain a JSON object"));
+}
+
+#[test]
+fn benchmark_reports_the_rate_only_when_the_server_supplies_it() {
+    for (reply, expected) in [
+        (plan_for_with_timings("ls -la"), true),
+        (plan_for("ls -la"), false),
+    ] {
+        let server = MockOllamaServer::start(Arc::new(Mutex::new(Vec::new())), vec![reply]);
+        let config_path = ConfigOptions::default().write(server.base_url());
+        let mut cli = sample_cli(config_path.path(), vec!["list files"]);
+        cli.quiet = false;
+        cli.benchmark = true;
+
+        // The report goes to stdout; that it runs and that the figures are
+        // derived is covered by the unit tests. Here we only prove the flow
+        // survives both shapes of reply.
+        run_with_prompter(cli, &ScriptedPrompter::silent())
+            .unwrap_or_else(|error| panic!("timings present={expected}: {error:#}"));
+    }
 }
 
 #[test]
@@ -555,7 +602,7 @@ fn a_slow_planner_reports_the_timeout_rather_than_a_decoding_failure() {
         ..ConfigOptions::default()
     }
     .write(server.base_url());
-    let mut cli = sample_cli(config_path, vec!["list files"]);
+    let mut cli = sample_cli(config_path.path(), vec!["list files"]);
     cli.quiet = false;
     cli.verbose = true;
 
@@ -591,25 +638,25 @@ fn an_unreadable_session_file_stops_nothing() {
 
     // Seed one good session beside the broken one.
     run_with_prompter(
-        session_cli(config_path.clone(), vec!["list files"]),
+        session_cli(config_path.path(), vec!["list files"]),
         &prompter,
     )
     .expect("a read-only command should run");
 
-    let mut check = sample_cli(config_path.clone(), vec![]);
+    let mut check = sample_cli(config_path.path(), vec![]);
     check.check = true;
     check.no_session = false;
     run_with_prompter(check, &prompter).expect("--check must not read sessions");
 
-    let mut list = session_cli(config_path.clone(), vec![]);
+    let mut list = session_cli(config_path.path(), vec![]);
     list.session_list = true;
     run_with_prompter(list, &prompter).expect("--session-list should skip the bad file");
 
-    let mut clear = session_cli(config_path.clone(), vec![]);
+    let mut clear = session_cli(config_path.path(), vec![]);
     clear.session_clear = true;
     run_with_prompter(clear, &prompter).expect("--session-clear should succeed");
 
-    let mut disabled = sample_cli(config_path, vec![]);
+    let mut disabled = sample_cli(config_path.path(), vec![]);
     disabled.session_show = true;
     let error = run_with_prompter(disabled, &prompter)
         .expect_err("--no-session with a session command is still rejected");
@@ -633,7 +680,7 @@ fn without_session_memory_the_sessions_folder_is_never_touched() {
         ..ConfigOptions::with_session(&storage_dir)
     }
     .write(server.base_url());
-    let mut cli = session_cli(config_path, vec!["list files"]);
+    let mut cli = session_cli(config_path.path(), vec!["list files"]);
     cli.no_session = true;
 
     run_with_prompter(cli, &ScriptedPrompter::silent()).expect("the command should run");
@@ -662,8 +709,11 @@ fn the_selected_alternative_is_the_command_that_runs() {
         .with_selections([1])
         .with_confirmations([true]);
 
-    run_with_prompter(session_cli(config_path, vec!["do something"]), &prompter)
-        .expect("the chosen command should run");
+    run_with_prompter(
+        session_cli(config_path.path(), vec!["do something"]),
+        &prompter,
+    )
+    .expect("the chosen command should run");
 
     let selects = prompter
         .asked()
@@ -698,8 +748,11 @@ fn require_confirmation_false_runs_every_tier_without_asking() {
     .write(server.base_url());
     let prompter = ScriptedPrompter::silent().without_dialogs();
 
-    run_with_prompter(session_cli(config_path, vec!["delete it"]), &prompter)
-        .expect("the master switch turns every prompt off");
+    run_with_prompter(
+        session_cli(config_path.path(), vec!["delete it"]),
+        &prompter,
+    )
+    .expect("the master switch turns every prompt off");
 
     assert_eq!(prompter.asked(), Vec::new());
     let turn = &read_default_session(&storage_dir)["turns"][0];
@@ -721,7 +774,7 @@ fn a_configured_substring_still_forces_the_destructive_tier() {
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
     let prompter = ScriptedPrompter::silent().with_confirmations([false]);
 
-    run_with_prompter(session_cli(config_path, vec!["print it"]), &prompter)
+    run_with_prompter(session_cli(config_path.path(), vec!["print it"]), &prompter)
         .expect("a declined command is not an error");
 
     assert_eq!(prompter.confirmations_shown().len(), 1);
@@ -742,7 +795,7 @@ fn a_command_that_cannot_be_parsed_is_confirmed_rather_than_run() {
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
     let prompter = ScriptedPrompter::silent().with_confirmations([false]);
 
-    run_with_prompter(session_cli(config_path, vec!["print it"]), &prompter)
+    run_with_prompter(session_cli(config_path.path(), vec!["print it"]), &prompter)
         .expect("a declined command is not an error");
 
     assert_eq!(
@@ -770,14 +823,14 @@ fn yes_approves_the_ordinary_tier_but_not_the_destructive_one() {
     );
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
 
-    let mut ordinary = session_cli(config_path.clone(), vec!["create the file"]);
+    let mut ordinary = session_cli(config_path.path(), vec!["create the file"]);
     ordinary.yes = true;
     let quiet = ScriptedPrompter::silent();
     run_with_prompter(ordinary, &quiet).expect("--yes should approve the ordinary tier");
     assert_eq!(quiet.asked(), Vec::new());
     assert!(target.is_file());
 
-    let mut destructive = session_cli(config_path, vec!["delete it"]);
+    let mut destructive = session_cli(config_path.path(), vec!["delete it"]);
     destructive.yes = true;
     let asked = ScriptedPrompter::silent().with_confirmations([false]);
     run_with_prompter(destructive, &asked).expect("a declined command is not an error");
@@ -804,7 +857,7 @@ fn the_destructive_flag_approves_both_tiers() {
     let prompter = ScriptedPrompter::silent();
 
     for request in ["delete it", "create the file"] {
-        let mut cli = session_cli(config_path.clone(), vec![request]);
+        let mut cli = session_cli(config_path.path(), vec![request]);
         cli.i_approve_destructive_commands = true;
         run_with_prompter(cli, &prompter).expect("both tiers should run unattended");
     }
@@ -833,7 +886,7 @@ fn assume_yes_in_the_config_behaves_as_the_yes_flag() {
 
     let quiet = ScriptedPrompter::silent();
     run_with_prompter(
-        session_cli(config_path.clone(), vec!["create the file"]),
+        session_cli(config_path.path(), vec!["create the file"]),
         &quiet,
     )
     .expect("assume_yes should approve the ordinary tier");
@@ -841,7 +894,7 @@ fn assume_yes_in_the_config_behaves_as_the_yes_flag() {
     assert!(target.is_file());
 
     let asked = ScriptedPrompter::silent().with_confirmations([false]);
-    run_with_prompter(session_cli(config_path, vec!["delete it"]), &asked)
+    run_with_prompter(session_cli(config_path.path(), vec!["delete it"]), &asked)
         .expect("a declined command is not an error");
     assert_eq!(
         asked.confirmations_shown().len(),
@@ -866,7 +919,7 @@ fn without_a_terminal_an_unapproved_command_fails_and_runs_nothing() {
     let prompter = ScriptedPrompter::silent().without_dialogs();
 
     let error = run_with_prompter(
-        session_cli(config_path.clone(), vec!["create the file"]),
+        session_cli(config_path.path(), vec!["create the file"]),
         &prompter,
     )
     .expect_err("a state-changing command needs approval");
@@ -875,8 +928,11 @@ fn without_a_terminal_an_unapproved_command_fails_and_runs_nothing() {
     assert!(message.contains("--yes"), "{message}");
     assert!(!target.exists(), "nothing may run without approval");
 
-    let error = run_with_prompter(session_cli(config_path, vec!["delete it"]), &prompter)
-        .expect_err("a destructive command needs approval");
+    let error = run_with_prompter(
+        session_cli(config_path.path(), vec!["delete it"]),
+        &prompter,
+    )
+    .expect_err("a destructive command needs approval");
     let message = format!("{error:#}");
     assert!(message.contains("destructive"), "{message}");
     assert!(
@@ -894,8 +950,11 @@ fn a_read_only_command_runs_without_any_prompt() {
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
     let prompter = ScriptedPrompter::silent();
 
-    run_with_prompter(session_cli(config_path, vec!["list files"]), &prompter)
-        .expect("a read-only command should run");
+    run_with_prompter(
+        session_cli(config_path.path(), vec!["list files"]),
+        &prompter,
+    )
+    .expect("a read-only command should run");
 
     assert_eq!(prompter.asked(), Vec::new());
     let turn = &read_default_session(&storage_dir)["turns"][0];
@@ -915,8 +974,11 @@ fn a_state_changing_command_is_confirmed_with_yes_as_the_default() {
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
     let prompter = ScriptedPrompter::silent().with_confirmations([true]);
 
-    run_with_prompter(session_cli(config_path, vec!["create the file"]), &prompter)
-        .expect("an approved command should run");
+    run_with_prompter(
+        session_cli(config_path.path(), vec!["create the file"]),
+        &prompter,
+    )
+    .expect("an approved command should run");
 
     let shown = prompter.confirmations_shown();
     assert_eq!(shown.len(), 1);
@@ -938,8 +1000,11 @@ fn a_destructive_command_is_confirmed_with_no_as_the_default_and_obeys_a_refusal
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
     let prompter = ScriptedPrompter::silent().with_confirmations([false]);
 
-    run_with_prompter(session_cli(config_path, vec!["delete it"]), &prompter)
-        .expect("a declined command is not an error");
+    run_with_prompter(
+        session_cli(config_path.path(), vec!["delete it"]),
+        &prompter,
+    )
+    .expect("a declined command is not an error");
 
     let shown = prompter.confirmations_shown();
     assert_eq!(shown.len(), 1);
@@ -964,7 +1029,7 @@ fn dry_run_saves_turn_as_not_executed_and_flags_destructive_command() {
         )],
     );
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
-    let mut cli = session_cli(config_path, vec!["delete the build output"]);
+    let mut cli = session_cli(config_path.path(), vec!["delete the build output"]);
     cli.dry_run = true;
     cli.benchmark = true;
 
@@ -989,7 +1054,7 @@ fn unresolved_request_saves_text_response_in_session() {
         ],
     );
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
-    let mut cli = session_cli(config_path, vec!["spell mantainence"]);
+    let mut cli = session_cli(config_path.path(), vec!["spell mantainence"]);
     cli.benchmark = true;
     cli.verbose = true;
 
@@ -1020,8 +1085,8 @@ fn follow_up_request_carries_previous_turn_as_session_context() {
     }
     .write(server.base_url());
 
-    run(session_cli(config_path.clone(), vec!["print ok"])).expect("first request should run");
-    let mut follow_up = session_cli(config_path, vec!["do it again"]);
+    run(session_cli(config_path.path(), vec!["print ok"])).expect("first request should run");
+    let mut follow_up = session_cli(config_path.path(), vec!["do it again"]);
     follow_up.verbose = true;
     run(follow_up).expect("follow-up request should run");
 
@@ -1049,7 +1114,7 @@ fn named_session_is_stored_separately_from_default() {
         vec![MockResponse::generated(PRINTF_PLAN)],
     );
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
-    let mut cli = session_cli(config_path, vec!["print ok"]);
+    let mut cli = session_cli(config_path.path(), vec!["print ok"]);
     cli.session = Some("work".to_string());
     cli.verbose = true;
     cli.dry_run = true;
@@ -1070,7 +1135,7 @@ fn auto_select_best_picks_recommended_command_from_several() {
         )],
     );
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
-    let mut cli = session_cli(config_path, vec!["ping google"]);
+    let mut cli = session_cli(config_path.path(), vec!["ping google"]);
     cli.auto_select_best = true;
     cli.dry_run = true;
 
@@ -1099,7 +1164,7 @@ fn auto_select_best_falls_back_to_first_command_without_recommendation() {
         )],
     );
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
-    let mut cli = session_cli(config_path, vec!["kernel"]);
+    let mut cli = session_cli(config_path.path(), vec!["kernel"]);
     cli.auto_select_best = true;
     cli.dry_run = true;
 
@@ -1120,7 +1185,7 @@ fn verbose_chat_request_succeeds_and_model_override_is_sent() {
         ..ConfigOptions::default()
     }
     .write(server.base_url());
-    let mut cli = sample_cli(config_path, vec!["print ok"]);
+    let mut cli = sample_cli(config_path.path(), vec!["print ok"]);
     cli.quiet = false;
     cli.verbose = true;
     cli.model = Some(" other-model:latest ".to_string());
@@ -1135,7 +1200,7 @@ fn verbose_chat_request_succeeds_and_model_override_is_sent() {
 #[test]
 fn empty_model_override_is_rejected_before_any_request() {
     let config_path = ConfigOptions::default().write("http://127.0.0.1:1");
-    let mut cli = sample_cli(config_path, vec!["print ok"]);
+    let mut cli = sample_cli(config_path.path(), vec!["print ok"]);
     cli.model = Some("   ".to_string());
 
     let error = run(cli).expect_err("blank model should be rejected");
@@ -1157,7 +1222,7 @@ fn malformed_planner_output_is_reported_with_generated_text_when_verbose() {
             ..ConfigOptions::default()
         }
         .write(server.base_url());
-        let mut cli = sample_cli(config_path, vec!["print ok"]);
+        let mut cli = sample_cli(config_path.path(), vec!["print ok"]);
         cli.quiet = false;
         cli.verbose = true;
 
@@ -1189,7 +1254,8 @@ fn invalid_planner_json_and_empty_command_list_are_errors() {
         );
         let config_path = ConfigOptions::default().write(server.base_url());
 
-        let error = run(sample_cli(config_path, vec!["print ok"])).expect_err("plan should fail");
+        let error =
+            run(sample_cli(config_path.path(), vec!["print ok"])).expect_err("plan should fail");
 
         assert!(
             format!("{error:#}").contains(expected),
@@ -1214,7 +1280,7 @@ fn ollama_error_status_and_undecodable_body_are_errors() {
     for (reply, expected) in cases {
         let server = MockOllamaServer::start(Arc::new(Mutex::new(Vec::new())), vec![reply]);
         let config_path = ConfigOptions::default().write(server.base_url());
-        let mut cli = sample_cli(config_path, vec!["print ok"]);
+        let mut cli = sample_cli(config_path.path(), vec!["print ok"]);
         cli.quiet = false;
         cli.verbose = true;
 
@@ -1237,7 +1303,7 @@ fn check_fails_when_model_is_missing() {
         ],
     );
     let config_path = ConfigOptions::default().write(server.base_url());
-    let mut cli = sample_cli(config_path, vec![]);
+    let mut cli = sample_cli(config_path.path(), vec![]);
     cli.check = true;
     cli.quiet = false;
     cli.verbose = true;
@@ -1257,7 +1323,7 @@ fn check_fails_when_service_returns_an_error() {
         ],
     );
     let config_path = ConfigOptions::default().write(server.base_url());
-    let mut cli = sample_cli(config_path, vec![]);
+    let mut cli = sample_cli(config_path.path(), vec![]);
     cli.check = true;
     cli.quiet = false;
 
@@ -1267,7 +1333,7 @@ fn check_fails_when_service_returns_an_error() {
 }
 
 #[test]
-fn check_fails_when_editor_is_not_installed() {
+fn a_missing_editor_is_a_warning_and_not_a_failure() {
     let server = MockOllamaServer::start(
         Arc::new(Mutex::new(Vec::new())),
         vec![
@@ -1276,13 +1342,32 @@ fn check_fails_when_editor_is_not_installed() {
         ],
     );
     let config_path = temp_config_with_editor(server.base_url(), "cli-bot-no-such-editor");
-    let mut cli = sample_cli(config_path, vec![]);
+    let mut cli = sample_cli(config_path.path(), vec![]);
     cli.check = true;
     cli.quiet = false;
 
-    let error = run(cli).expect_err("unknown editor should fail the check");
+    // Only an edit request needs an editor, so `--check` says so and passes.
+    run_with_prompter(cli, &ScriptedPrompter::silent())
+        .expect("a missing editor must not fail the environment check");
+}
 
-    assert!(error.to_string().contains("environment check failed"));
+#[test]
+fn an_untagged_model_name_matches_the_latest_tag() {
+    let server = MockOllamaServer::start(
+        Arc::new(Mutex::new(Vec::new())),
+        vec![
+            MockResponse::json(r#"{"version":"0.6.0"}"#),
+            MockResponse::json(r#"{"models":[{"name":"gemma4:latest"}]}"#),
+        ],
+    );
+    let config_path = ConfigOptions::default().write(server.base_url());
+    let mut cli = sample_cli(config_path.path(), vec![]);
+    cli.check = true;
+    cli.quiet = false;
+    cli.model = Some("gemma4".to_string());
+
+    run_with_prompter(cli, &ScriptedPrompter::silent())
+        .expect("`gemma4` should match the listed `gemma4:latest`");
 }
 
 #[test]
@@ -1311,8 +1396,11 @@ fn models_benchmark_writes_markdown_report_with_failures_and_fallbacks() {
         ..ConfigOptions::default()
     }
     .write(server.base_url());
-    let report_path = unique_temp_dir("cli-bot-benchmark-report").with_extension("md");
-    let mut cli = sample_cli(config_path, vec![]);
+    // Written inside the guarded folder, so it is removed with it.
+    let report_dir = unique_temp_dir("cli-bot-benchmark-report");
+    fs::create_dir_all(&report_dir).expect("report dir should exist");
+    let report_path = report_dir.join("report.md");
+    let mut cli = sample_cli(config_path.path(), vec![]);
     cli.models_benchmark = Some(report_path.clone());
 
     run(cli).expect("models benchmark should write a report");
@@ -1324,7 +1412,12 @@ fn models_benchmark_writes_markdown_report_with_failures_and_fallbacks() {
     assert!(report.contains("| bad:latest | unknown |"));
     assert!(report.contains("meaning \\| of life"));
     assert!(report.contains("| 1 | good:latest | 1.2B | 100.0% |"));
-    assert!(report.contains("| 2 | bad:latest | unknown | 0.0% | failed |"));
+    // The ranking gained a tokens-per-second column; a model that reported
+    // no rate shows `n/a` there.
+    assert!(
+        report.contains("| 2 | bad:latest | unknown | 0.0% | n/a | failed |"),
+        "{report}"
+    );
     assert!(report.contains("printf ok [recommended]"));
     assert!(report.contains("forty-two"));
     assert!(report.contains("did not contain a JSON object"));
@@ -1351,9 +1444,12 @@ fn models_benchmark_takes_report_path_from_trailing_argument() {
         ..ConfigOptions::default()
     }
     .write(server.base_url());
-    let report_path = unique_temp_dir("cli-bot-benchmark-arg").with_extension("md");
+    // Written inside the guarded folder, so it is removed with it.
+    let report_dir = unique_temp_dir("cli-bot-benchmark-arg");
+    fs::create_dir_all(&report_dir).expect("report dir should exist");
+    let report_path = report_dir.join("report.md");
     // `--models-benchmark report.md` parses the path as the request.
-    let mut cli = sample_cli(config_path, vec![&path_to_string(&report_path)]);
+    let mut cli = sample_cli(config_path.path(), vec![&path_to_string(&report_path)]);
     cli.models_benchmark = Some(PathBuf::from("-"));
 
     run(cli).expect("models benchmark should accept a trailing path");
@@ -1379,7 +1475,7 @@ fn models_benchmark_requires_models_and_queries() {
             ..ConfigOptions::default()
         }
         .write("http://127.0.0.1:1");
-        let mut cli = sample_cli(config_path, vec![]);
+        let mut cli = sample_cli(config_path.path(), vec![]);
         cli.models_benchmark = Some(PathBuf::from("-"));
 
         let error = run(cli).expect_err("empty benchmark config should fail");
@@ -1396,19 +1492,19 @@ fn session_clear_removes_the_session_file_and_reports_missing_one() {
         vec![MockResponse::generated(PRINTF_PLAN)],
     );
     let config_path = ConfigOptions::with_session(&storage_dir).write(server.base_url());
-    let mut seed = session_cli(config_path.clone(), vec!["print ok"]);
+    let mut seed = session_cli(config_path.path(), vec!["print ok"]);
     seed.dry_run = true;
     run(seed).expect("seeding request should succeed");
     assert!(storage_dir.join("sessions/default.json").is_file());
 
     for _ in 0..2 {
-        let mut clear = session_cli(config_path.clone(), vec![]);
+        let mut clear = session_cli(config_path.path(), vec![]);
         clear.session_clear = true;
         run(clear).expect("session clear should succeed, also when nothing is stored");
         assert!(!storage_dir.join("sessions/default.json").exists());
     }
 
-    let mut list = session_cli(config_path, vec![]);
+    let mut list = session_cli(config_path.path(), vec![]);
     list.session_list = true;
     run(list).expect("listing no sessions should succeed");
 }
@@ -1418,19 +1514,19 @@ fn session_commands_reject_conflicting_or_disabled_use() {
     let storage_dir = unique_temp_dir("cli-bot-session-conflict");
     let config_path = ConfigOptions::with_session(&storage_dir).write("http://127.0.0.1:1");
 
-    let mut both = session_cli(config_path.clone(), vec![]);
+    let mut both = session_cli(config_path.path(), vec![]);
     both.session_show = true;
     both.session_clear = true;
     let error = run(both).expect_err("show and clear together should fail");
     assert!(error.to_string().contains("cannot be used together"));
 
-    let mut disabled = session_cli(config_path.clone(), vec![]);
+    let mut disabled = session_cli(config_path.path(), vec![]);
     disabled.session_show = true;
     disabled.no_session = true;
     let error = run(disabled).expect_err("session command without session memory should fail");
     assert!(error.to_string().contains("session memory is disabled"));
 
-    let mut bad_name = session_cli(config_path, vec![]);
+    let mut bad_name = session_cli(config_path.path(), vec![]);
     bad_name.session_show = true;
     bad_name.session = Some("../escape".to_string());
     let error = run(bad_name).expect_err("path-like session name should fail");
@@ -1454,11 +1550,11 @@ fn read_default_session(storage_dir: &Path) -> serde_json::Value {
 }
 
 /// Writes a default config, then points `preferred_editor` at `editor`.
-fn temp_config_with_editor(base_url: &str, editor: &str) -> PathBuf {
+fn temp_config_with_editor(base_url: &str, editor: &str) -> TempConfig {
     let config_path = ConfigOptions::default().write(base_url);
-    let config = fs::read_to_string(&config_path).expect("config should read");
+    let config = fs::read_to_string(&config_path.path).expect("config should read");
     fs::write(
-        &config_path,
+        &config_path.path,
         config.replace(
             r#"preferred_editor = "/bin/sh""#,
             &format!(r#"preferred_editor = "{editor}""#),
@@ -1500,7 +1596,7 @@ fn write_config(
     storage_dir: Option<PathBuf>,
     retention_days: Option<u64>,
     session_enabled: bool,
-) -> PathBuf {
+) -> TempConfig {
     ConfigOptions {
         use_chat_api,
         require_editor,
@@ -1543,10 +1639,10 @@ impl ConfigOptions {
         }
     }
 
-    fn write(&self, base_url: &str) -> PathBuf {
-        let temp_dir = unique_temp_dir("cli-bot-integration-test");
-        fs::create_dir_all(&temp_dir).expect("temp dir should exist");
-        let config_path = temp_dir.join("cli-bot.toml");
+    fn write(&self, base_url: &str) -> TempConfig {
+        let directory = unique_temp_dir("cli-bot-integration-test");
+        fs::create_dir_all(&directory).expect("temp dir should exist");
+        let config_path = directory.join("cli-bot.toml");
         let preferred_editor = if self.require_editor {
             "nvim"
         } else {
@@ -1628,7 +1724,23 @@ queries = {benchmark_queries:?}
             benchmark_queries = self.benchmark_queries,
         );
         fs::write(&config_path, config).expect("config should write");
-        config_path
+        TempConfig {
+            path: config_path,
+            _directory: directory,
+        }
+    }
+}
+
+/// A written configuration file, owning the folder it sits in so that the
+/// folder outlives the test and no longer than it.
+struct TempConfig {
+    path: PathBuf,
+    _directory: TempDir,
+}
+
+impl TempConfig {
+    fn path(&self) -> PathBuf {
+        self.path.clone()
     }
 }
 
@@ -1821,14 +1933,44 @@ fn set_modified(path: &Path, time: SystemTime) {
         .expect("modification time should be settable");
 }
 
-fn unique_temp_dir(prefix: &str) -> PathBuf {
+/// A temporary folder that removes itself when the test ends. It derefs to
+/// a `Path`, so it is used exactly where a path was used before.
+struct TempDir {
+    path: PathBuf,
+}
+
+impl std::ops::Deref for TempDir {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl AsRef<Path> for TempDir {
+    fn as_ref(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        // A failing test has already reported; losing the folder is not
+        // worth a second failure on top of it.
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+fn unique_temp_dir(prefix: &str) -> TempDir {
     let unique = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("time should move forward")
         .as_nanos();
     // Tests run in parallel, so the clock alone could repeat.
     let sequence = TEMP_DIR_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!("{prefix}-{unique}-{sequence}"))
+    TempDir {
+        path: std::env::temp_dir().join(format!("{prefix}-{unique}-{sequence}")),
+    }
 }
 
 fn current_epoch_ms() -> u128 {

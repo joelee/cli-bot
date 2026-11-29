@@ -6,6 +6,23 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## v0.5.0 - 2026-09-25
+
+### Added
+
+- Tokens per second, generated and prompt token counts, and model load time in `--benchmark` and in the models benchmark report, taken from Ollama's own timings (PLAN-00004)
+
+### Changed
+
+- The release records are written final in the feature pull request, so the separate release commit and the second pull request are gone. A release starts from the maintainer's signed version tag on the merge commit; `scripts/release-gate.sh` fails the run unless the tag is signed and verified by GitHub, on `main`, and matches final records. `scripts/update-homebrew-formula.sh --open-pr` opens the tap's pull request in one command (PLAN-00004)
+- `--check` accepts a model name without a tag, comparing it against `<name>:latest` (`REV-00001-LOW-04`)
+- The default configuration written on first run no longer carries the maintainer's own editor or an eight-model benchmark list (`REV-00001-LOW-03`)
+- Benchmark reports live under `docs/benchmarks/` (`REV-00001-LOW-06`)
+
+### Security
+
+- Dependencies updated for RUSTSEC-2026-0346, -0347, -0348, -0349, -0381, -0382 and -0592: `rustls` 0.23.46, `rustls-webpki` 0.103.17, `webpki-roots` 1.0.12, `url` 2.5.9. All are patch releases; cli-bot's own code is unchanged
+
 ## v0.4.1 - 2026-09-21T19:29:37Z
 
 ### Added

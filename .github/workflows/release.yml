@@ -1,32 +1,65 @@
 name: Release
 
-# Runs when a version tag such as v0.3.3 is pushed. It checks the tag and
-# the release records and builds binaries. Once a maintainer approves the
-# `release` environment, it publishes the crate to crates.io, which cannot
-# be undone, only yanked, and only once that succeeds creates the GitHub
-# release from docs/release/<tag>.md with the binaries attached.
+# Runs when the maintainer pushes a signed version tag such as v0.5.0 onto
+# the merge commit of a release pull request. Merging alone releases
+# nothing. scripts/release-gate.sh checks the tag first: signed and verified
+# by GitHub, on main, matching the crate version, with final release
+# records. Then the binaries are built and the workflow waits: the `release`
+# environment holds the crates.io token and a required reviewer, so nothing
+# is published until that deployment is approved. Publishing cannot be
+# undone, only yanked. The GitHub release is created from
+# docs/release/<tag>.md, with its binaries attached in the same call,
+# because a release is immutable once it exists.
+#
+# To re-run a release without a new tag, dispatch it from the tag:
+#   gh workflow run release.yml --ref vX.Y.Z
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
+  TAG: ${{ github.ref_name }}
 
 jobs:
-  verify:
-    name: Check the tag and the package
+  gate:
+    name: Check the tag
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - run: scripts/check-release-tag.sh "$GITHUB_REF_NAME"
+      - name: Require a tag
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "error: run this workflow from a version tag, not the $TAG branch:" >&2
+            echo "  gh workflow run release.yml --ref vX.Y.Z" >&2
+            exit 1
+          fi
+      # Full history and every branch, so the gate can tell whether the
+      # tagged commit is on main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      # Fetched again by name so the local tag is the annotated, signed tag
+      # object itself and not a plain reference to its commit.
+      - run: git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+      - run: scripts/release-gate.sh "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  verify:
+    name: Check the package
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # Keep the version in step with rust-toolchain.toml.
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
         with:
           toolchain: 1.98.1
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
       # A restored cache may hold a same-version build of the crate, which
       # cargo would reuse when verifying the package.
       - run: cargo clean -p cli-bot
@@ -54,13 +87,13 @@ jobs:
           # ready for it.
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # Keep the version in step with rust-toolchain.toml.
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
         with:
           toolchain: 1.98.1
           targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
       # bash on every runner: PowerShell, the default shell on Windows,
       # does not expand `$TARGET`, and cargo then gets an empty target.
       - run: cargo build --release --locked --target "$TARGET"
@@ -73,7 +106,7 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          name="cli-bot-${GITHUB_REF_NAME#v}-$TARGET"
+          name="cli-bot-${TAG#v}-$TARGET"
           mkdir "$name"
           cp "target/$TARGET/release/cli-bot" LICENSE README.md "$name/"
           tar -czf "$name.tar.gz" "$name"
@@ -86,13 +119,13 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          $name = "cli-bot-$($env:GITHUB_REF_NAME.TrimStart('v'))-$env:TARGET"
+          $name = "cli-bot-$($env:TAG.TrimStart('v'))-$env:TARGET"
           New-Item -ItemType Directory -Path $name | Out-Null
           Copy-Item "target/$env:TARGET/release/cli-bot.exe", LICENSE, README.md -Destination $name
           Compress-Archive -Path $name -DestinationPath "$name.zip"
           $hash = (Get-FileHash -Algorithm SHA256 "$name.zip").Hash.ToLowerInvariant()
           [System.IO.File]::WriteAllText("$PWD/$name.zip.sha256", "$hash  $name.zip`n")
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ${{ matrix.target }}
           path: |
@@ -103,33 +136,32 @@ jobs:
     name: Publish to crates.io
     needs: binaries
     runs-on: ubuntu-latest
-    # The `release` environment holds the crates.io token and accepts only
-    # v* tags; its required reviewer must approve before anything is
-    # published.
+    # The `release` environment holds the crates.io token and a required
+    # reviewer, who must approve before anything is published. It has no
+    # deployment branch policy, because it deploys tags: the gate job is
+    # what decides that a tag is signed, on main, and ready to release.
     environment: release
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # Keep the version in step with rust-toolchain.toml.
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
         with:
           toolchain: 1.98.1
-      - uses: Swatinem/rust-cache@v2
+      # Deliberately no build cache: this job holds the crates.io token, so
+      # it restores nothing it did not build itself.
       - run: cargo publish --locked
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-      # Swatinem/rust-cache's post step fails with ENOENT on the tests/
-      # folder of the crate cargo unpacks into target/package, which is not
-      # worth caching anyway, so remove it first, even after a failure.
-      - if: always()
-        run: rm -rf target/package
 
   release:
     name: Create the GitHub release and attach binaries
     needs: crates
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           path: dist
           merge-multiple: true
@@ -142,16 +174,16 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            echo "error: release $GITHUB_REF_NAME already exists; it cannot be" >&2
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "error: release $TAG already exists; it cannot be" >&2
             echo "amended, so delete it before re-running this job." >&2
             exit 1
           fi
-          notes="docs/release/$GITHUB_REF_NAME.md"
-          args=(--verify-tag --title "cli-bot $GITHUB_REF_NAME")
+          notes="docs/release/$TAG.md"
+          args=(--verify-tag --title "cli-bot $TAG")
           if [ -f "$notes" ]; then
             args+=(--notes-file "$notes")
           else
             args+=(--generate-notes)
           fi
-          gh release create "$GITHUB_REF_NAME" "${args[@]}" dist/*
+          gh release create "$TAG" "${args[@]}" dist/*

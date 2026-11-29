@@ -466,7 +466,7 @@ cli-bot --config ./cli-bot.toml --model qwen3.8:27b --benchmark --dry-run "Ping 
 
 The current default model selection is documented in the published benchmark report:
 
-- [Models Benchmark Report (v0.3.2)](https://github.com/joelee/cli-bot/blob/main/docs/models-benchmark-report-v0.3.2.md)
+- [Model Benchmarks](https://github.com/joelee/cli-bot/blob/main/docs/benchmarks/README.md)
 
 That report captures comparative results across multiple models and is the basis for choosing `ornith-1.5:9b` as the default model.
 

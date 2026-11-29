@@ -45,6 +45,9 @@ the version, change it in the workflows under `.github/workflows/` too.
 | `just install-hooks` | Points Git at `.githooks`, so each commit runs `just check`. |
 | `just run <args>` | Runs the CLI, for example `just run --check`. |
 
+`just scripts-check` also fails when a script path named in `AGENTS.md` or a
+directory guide does not exist, so the rules cannot drift from the files.
+
 `just check` takes about 30 seconds once the build is warm, because
 `coverage` runs the tests a second time with instrumentation. Do not skip
 the hook with `--no-verify`.
@@ -86,11 +89,14 @@ Work follows `AGENTS.md` § New feature workflow:
 4. The owner approves the plan.
 5. Work test-first, one commit per plan step, keeping the plan's Builder
    Work Log current.
-6. Finish with `just ci`, update `docs/backlog.md`, and hand over. The
-   owner pushes and opens the pull request into `main`.
+6. Finish with `just ci`, update `docs/backlog.md`, and hand over with a
+   pull-request title and description.
+7. Once the owner has reviewed and approved the work, the agent pushes the
+   branch and opens the pull request into `main`. The owner merges it.
 
-Releasing is tag-driven; see [crates.io Release](crates-release.md) and
-`AGENTS.md` § Release workflow.
+A release starts from a signed version tag the owner pushes onto the merge
+commit; merging alone releases nothing. See
+[crates.io Release](crates-release.md) and `AGENTS.md` § Release workflow.
 
 Ideas (`docs/ideas/`) and code reviews (`docs/reviews/`) are numbered,
 immutable records with their own `AGENTS.md`.
@@ -100,6 +106,6 @@ immutable records with their own `AGENTS.md`.
 | Workflow | Runs on | Does |
 |---|---|---|
 | `release-checks.yml` | Pull requests; pushes to `main` and `feature/**` | `just ci`: all checks, the supply-chain audit, the publish dry run, and the workflow lint |
-| `release.yml` | `v*` tags | Checks the tag and release records, builds binaries, publishes to crates.io after the `release` environment is approved, creates the GitHub release |
+| `release.yml` | `v*` tags; `workflow_dispatch` from a tag | `scripts/release-gate.sh` (signed, on `main`, final records), builds binaries, publishes to crates.io after the `release` deployment is approved, creates the GitHub release |
 | `unit-coverage.yml` | Pull requests; pushes to `main` | `just coverage-lcov`, `just coverage-html`, `just test-junit`; uploads to Codecov |
 | `coverage-pages.yml` | Pushes to `main` | `just coverage-html`; publishes the report to GitHub Pages |

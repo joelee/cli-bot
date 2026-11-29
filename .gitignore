@@ -3,3 +3,9 @@
 /.vscode
 .env
 *.swp
+
+# Machine-local agent skills symlinked from elsewhere; the tracked
+# allocating-report-numbers skill is exempt.
+/.agents/skills/*
+!/.agents/skills/allocating-report-numbers/
+/.opencode/
